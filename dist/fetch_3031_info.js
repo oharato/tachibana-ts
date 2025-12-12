@@ -1,8 +1,23 @@
 "use strict";
+var __importDefault = (this && this.__importDefault) || function (mod) {
+    return (mod && mod.__esModule) ? mod : { "default": mod };
+};
 Object.defineProperty(exports, "__esModule", { value: true });
 require("dotenv/config");
 const client_1 = require("./sdk/client");
 const session_manager_1 = require("./session_manager");
+const fs_1 = __importDefault(require("fs"));
+const path_1 = __importDefault(require("path"));
+// Helper to save JSON
+function saveOutput(filename, data) {
+    const OUT_DIR = path_1.default.resolve(process.cwd(), 'out');
+    if (!fs_1.default.existsSync(OUT_DIR)) {
+        fs_1.default.mkdirSync(OUT_DIR, { recursive: true });
+    }
+    const filePath = path_1.default.join(OUT_DIR, filename);
+    fs_1.default.writeFileSync(filePath, JSON.stringify(data, null, 2));
+    console.log(`Saved ${filename}`);
+}
 async function main() {
     const userId = process.env.TACHIBANA_USER_ID;
     const password = process.env.TACHIBANA_PASSWORD;
@@ -17,11 +32,12 @@ async function main() {
     if (session) {
         console.log('Restoring session...');
         client.setVirtualUrls(session.urls);
-        client.setPNo(session.p_no);
-        // Assume logged in if we have URLs, though they might be expired.
+        // Important: Use sequence number slightly higher to be safe if saved state lagged
+        const savedPNo = parseInt(session.p_no, 10);
+        client.setPNo((isNaN(savedPNo) ? 0 : savedPNo) + 10);
         if (session.urls.request) {
             loggedIn = true;
-            console.log('Session restored. Skipping login.');
+            console.log(`Session restored (p_no=${session.p_no}).`);
         }
     }
     try {
@@ -34,9 +50,17 @@ async function main() {
                 sPassword: password
             };
             const loginRes = await client.authLogin(loginReq);
+            console.log('Login Response:', JSON.stringify(loginRes, null, 2)); // Debug log
+            // Check success
             if (loginRes.sResultCode !== '0' || !loginRes.sUrlRequest) {
-                console.error('Login failed or incomplete (2FA might be required).');
-                // Attempt to proceed if URL is present even if code is not ideal, but typically URL is empty on 2FA wait.
+                // Even if result code is 0, if URL is missing, we are likely in 2FA wait or error.
+                // Retry if code is '0' but url empty? No, usually means 2FA pending.
+                // Actually 2FA pending returns specific code.
+                // If p_no error (resultCode 6), we should reset p_no?
+                // But login usually resets p_no context or starts new session?
+                // Login itself needs correct p_no if re-using connection? 
+                // Actually authLogin is usually the start.
+                console.error(`Login failed/incomplete. Code=${loginRes.sResultCode}`);
                 if (!loginRes.sUrlRequest) {
                     console.log('No Request URL found. Exiting.');
                     return;
@@ -50,25 +74,50 @@ async function main() {
                 event: loginRes.sUrlEvent || loginRes.sUrlEventWebSocket
             });
         }
-        // Save session state (especially needed if we just logged in OR if we incremented p_no in reused session)
-        // We will save at the end, but also here is good.
-        const currentUrls = client.getVirtualUrls();
-        if (currentUrls.request) {
-            (0, session_manager_1.saveSession)({
-                urls: currentUrls,
-                p_no: client.getPNo(),
-                last_login: new Date().toISOString()
-            });
-        }
         // 2. Get Issue Details (Master Data)
         console.log('\n--- Fetching Issue Details (3031) ---');
         try {
             const issueReq = {
                 sCLMID: 'CLMMfdsGetIssueDetail',
-                sIssueCode: ISSUE_CODE
+                sTargetIssueCode: ISSUE_CODE,
+                sJsonOfmt: '4'
             };
+            console.log('Sending Issue Req:', issueReq);
+            // @ts-ignore
             const issueRes = await client.mfdsGetIssueDetail(issueReq);
-            console.log(JSON.stringify(issueRes, null, 2));
+            saveOutput(`issue_${ISSUE_CODE}_raw.json`, issueRes);
+            let mappedIssue = null;
+            const targetList = issueRes['aCLMMfdsIssueDetail'];
+            if (targetList) {
+                // Mapping based on keys from sJsonOfmt: '4'
+                const MAPPING = {
+                    'pBPSB': 'BPS_Actual',
+                    'pCLOE': 'ExRightDate_Final',
+                    'pEPSF': 'EPS_Forecast',
+                    'pEXRD': 'ExRightDate_Other',
+                    'pIDVE': 'ExRightDate_Intermediate',
+                    'pROEL': 'ROE_Forecast',
+                    'pRPER': 'PER_Forecast',
+                    'pSPBR': 'PBR_Actual',
+                    'pSPRO': 'Yield_Earnings_Forecast',
+                    'pSYIE': 'Yield_Dividend_Forecast',
+                    'pYHPD': 'YearHighDate',
+                    'pYHPR': 'YearHighPrice',
+                    'pYLPD': 'YearLowDate',
+                    'pYLPR': 'YearLowPrice',
+                    'sIssueCode': 'Code'
+                };
+                mappedIssue = targetList.map((item) => {
+                    const newItem = {};
+                    for (const [k, v] of Object.entries(item)) {
+                        const newKey = MAPPING[k] || k;
+                        newItem[newKey] = v;
+                    }
+                    return newItem;
+                });
+            }
+            // console.log(JSON.stringify(mappedIssue, null, 2));
+            saveOutput(`issue_${ISSUE_CODE}.json`, mappedIssue);
         }
         catch (e) {
             console.error('Error fetching issue details:', e);
@@ -78,72 +127,141 @@ async function main() {
         try {
             const priceReq = {
                 sCLMID: 'CLMMfdsGetMarketPrice',
-                // Generated types missed the top-level params, fixing partially via 'any'
                 sTargetIssueCode: ISSUE_CODE,
-                sTargetColumn: 'pDPP,tDPP:T,pPRP,pDOP,pDHP,pDLP,pDV'
+                sTargetColumn: 'pDPP,pPRP,pDOP,pDHP,pDLP,pDV',
+                sJsonOfmt: '4'
             };
+            // @ts-ignore
             const priceRes = await client.mfdsGetMarketPrice(priceReq);
-            console.log(JSON.stringify(priceRes, null, 2));
+            saveOutput(`price_${ISSUE_CODE}_raw.json`, priceRes);
+            const priceData = priceRes['aCLMMfdsMarketPrice'];
+            if (Array.isArray(priceData)) {
+                const mappedPrice = priceData.map((item) => ({
+                    code: item['sIssueCode'],
+                    open: item['pDOP'],
+                    high: item['pDHP'],
+                    low: item['pDLP'],
+                    current: item['pDPP'],
+                    volume: item['pDV']
+                }));
+                console.log(JSON.stringify(mappedPrice, null, 2));
+                saveOutput(`price_${ISSUE_CODE}.json`, mappedPrice);
+            }
         }
         catch (e) {
             console.error('Error fetching market price:', e);
         }
-        // 4. Get Historical Prices (Limit to ~30 items manually if array is large)
+        // 4. Get Historical Prices
         console.log('\n--- Fetching Market Price History (3031) ---');
         try {
             const historyReq = {
                 sCLMID: 'CLMMfdsGetMarketPriceHistory',
                 sIssueCode: ISSUE_CODE,
-                sSizyouC: '00' // TSE
+                sSizyouC: '00',
+                sJsonOfmt: '4'
             };
+            // @ts-ignore
             const historyRes = await client.mfdsGetMarketPriceHistory(historyReq);
-            if (historyRes.aCLMMfdsGetMarketPriceHistory) {
-                const history = historyRes.aCLMMfdsGetMarketPriceHistory;
-                const limitedHistory = history.slice(-30); // Last 30 entries
-                console.log(`Retrieved ${history.length} records.Showing last ${limitedHistory.length}: `);
-                console.log(JSON.stringify(limitedHistory, null, 2));
-            }
-            else {
-                console.log('No history data returned.');
-                console.log(JSON.stringify(historyRes, null, 2));
+            saveOutput(`history_${ISSUE_CODE}_raw.json`, historyRes);
+            const historyList = historyRes['aCLMMfdsMarketPriceHistory'];
+            if (Array.isArray(historyList)) {
+                const firstDate = historyList[0]['sDate'];
+                const lastDate = historyList[historyList.length - 1]['sDate'];
+                console.log(`History range: ${firstDate} -> ${lastDate} (Count: ${historyList.length})`);
+                const isAscending = parseInt(firstDate) < parseInt(lastDate);
+                let targetHistory = [];
+                if (isAscending) {
+                    targetHistory = historyList.slice(-30).reverse();
+                }
+                else {
+                    targetHistory = historyList.slice(0, 30);
+                }
+                const mappedHistory = targetHistory.map((item) => ({
+                    date: item['sDate'],
+                    open: item['pDOP'],
+                    high: item['pDHP'],
+                    low: item['pDLP'],
+                    close: item['pDPP'],
+                    volume: item['pDV']
+                }));
+                saveOutput(`history_${ISSUE_CODE}.json`, mappedHistory);
             }
         }
         catch (e) {
             console.error('Error fetching history:', e);
         }
-        // 5. Get News Headlines related to the issue (if possible to filter by issue, otherwise general)
-        // Checks types to see if filtering by issue code is supported for News
+        // 5. Get News
         console.log('\n--- Fetching News (General/Related) ---');
         try {
-            // News Head request usually takes no args or specific category. 
-            // Checking type definition: CLMMfdsGetNewsHead has sSearchKey?
-            // Let's check type definition usage.
-            // The generated type might be loose. Let's try basic request.
             const newsReq = {
                 sCLMID: 'CLMMfdsGetNewsHead',
-                // sSearchKey? generic search usually? or sIssueCode?
-                // Based on generated code inspection, it's just sCLMID required usually for HEAD request unless filter is supported.
-                // Let's assume blank Request first or check types.ts
+                p_IS: ISSUE_CODE,
+                p_REC_LIMT: '10',
+                sJsonOfmt: '4'
             };
-            // Re-checking types.ts from previous step...
-            // It was not fully shown. Let's try basic.
+            // @ts-ignore
             const newsRes = await client.mfdsGetNewsHead(newsReq);
-            const newsResAny = newsRes;
-            if (newsResAny.aCLMMfdsNewsTitleList) {
-                const news = newsResAny.aCLMMfdsNewsTitleList.slice(0, 5); // Limit to 5
-                console.log(JSON.stringify(news, null, 2));
-            }
-            else {
-                console.log('No news returned or structure different.');
-                console.log(JSON.stringify(newsRes, null, 2));
+            saveOutput(`news_${ISSUE_CODE}_raw.json`, newsRes);
+            let targetArray = newsRes['aCLMMfdsNewsHead'];
+            if (targetArray && Array.isArray(targetArray)) {
+                const mappedNews = targetArray.map((item) => {
+                    let title = item['p_HDL'] || '';
+                    if (title) {
+                        try {
+                            // 1. Base64 Decode
+                            let buf = Buffer.from(title, 'base64');
+                            let urlEncodedStr = buf.toString('ascii');
+                            // 2. Decode URL-encoded bytes to Buffer (Binary) manually to handle Shift_JIS
+                            // replace %XX with byte
+                            const rawBytes = [];
+                            for (let i = 0; i < urlEncodedStr.length; i++) {
+                                if (urlEncodedStr[i] === '%' && i + 2 < urlEncodedStr.length) {
+                                    const code = urlEncodedStr.slice(i + 1, i + 3);
+                                    rawBytes.push(parseInt(code, 16));
+                                    i += 2;
+                                }
+                                else {
+                                    rawBytes.push(urlEncodedStr.charCodeAt(i));
+                                }
+                            }
+                            const finalBuf = Buffer.from(rawBytes);
+                            // 3. Decode Shift_JIS
+                            // @ts-ignore
+                            title = require('iconv-lite').decode(finalBuf, 'Shift_JIS');
+                        }
+                        catch (e) {
+                            title = `(Decode Failed: ${title}) ${e}`;
+                        }
+                    }
+                    return {
+                        id: item['p_ID'],
+                        date: item['p_DT'],
+                        time: item['p_TM'],
+                        title: title
+                    };
+                });
+                saveOutput(`news_${ISSUE_CODE}.json`, mappedNews);
             }
         }
         catch (e) {
-            console.log('Skipping news info due to uncertainty in parameters.');
+            console.error('Error fetching news:', e);
         }
     }
     catch (error) {
         console.error('Global Error:', error);
+    }
+    finally {
+        // Always save session at the end with updated p_no
+        const currentUrls = client.getVirtualUrls();
+        if (currentUrls.request) {
+            const finalPNo = client.getPNo();
+            console.log(`Saving session (p_no=${finalPNo})...`);
+            (0, session_manager_1.saveSession)({
+                urls: currentUrls,
+                p_no: finalPNo.toString(),
+                // last_login: new Date().toISOString() // interface doesn't have last_login anymore in updated session_manager
+            });
+        }
     }
 }
 main();

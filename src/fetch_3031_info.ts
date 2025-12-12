@@ -2,6 +2,19 @@ import 'dotenv/config';
 import { TachibanaClient } from './sdk/client';
 import { CLMAuthLoginRequest, CLMMfdsGetMarketPrice, CLMMfdsGetMarketPriceHistory, CLMMfdsGetIssueDetail, CLMMfdsGetNewsHead } from './sdk/types';
 import { loadSession, saveSession } from './session_manager';
+import fs from 'fs';
+import path from 'path';
+
+// Helper to save JSON
+function saveOutput(filename: string, data: any) {
+    const OUT_DIR = path.resolve(process.cwd(), 'out');
+    if (!fs.existsSync(OUT_DIR)) {
+        fs.mkdirSync(OUT_DIR, { recursive: true });
+    }
+    const filePath = path.join(OUT_DIR, filename);
+    fs.writeFileSync(filePath, JSON.stringify(data, null, 2));
+    console.log(`Saved ${filename}`);
+}
 
 async function main() {
     const userId = process.env.TACHIBANA_USER_ID;
@@ -72,12 +85,48 @@ async function main() {
         try {
             const issueReq = {
                 sCLMID: 'CLMMfdsGetIssueDetail',
-                sTargetIssueCode: ISSUE_CODE
+                sTargetIssueCode: ISSUE_CODE,
+                sJsonOfmt: '4'
             };
             console.log('Sending Issue Req:', issueReq);
             // @ts-ignore
             const issueRes = await client.mfdsGetIssueDetail(issueReq);
-            console.log(JSON.stringify(issueRes, null, 2));
+            saveOutput(`issue_${ISSUE_CODE}_raw.json`, issueRes);
+
+            let mappedIssue = null;
+            const targetList = (issueRes as any)['aCLMMfdsIssueDetail'];
+            if (targetList) {
+                // Mapping based on keys from sJsonOfmt: '4'
+                const MAPPING: {[key: string]: string} = {
+                    'pBPSB': 'BPS_Actual',
+                    'pCLOE': 'ExRightDate_Final',
+                    'pEPSF': 'EPS_Forecast',
+                    'pEXRD': 'ExRightDate_Other',
+                    'pIDVE': 'ExRightDate_Intermediate',
+                    'pROEL': 'ROE_Forecast',
+                    'pRPER': 'PER_Forecast',
+                    'pSPBR': 'PBR_Actual',
+                    'pSPRO': 'Yield_Earnings_Forecast', 
+                    'pSYIE': 'Yield_Dividend_Forecast',
+                    'pYHPD': 'YearHighDate',
+                    'pYHPR': 'YearHighPrice',
+                    'pYLPD': 'YearLowDate',
+                    'pYLPR': 'YearLowPrice',
+                    'sIssueCode': 'Code'
+                };
+                
+                mappedIssue = targetList.map((item: any) => {
+                    const newItem: any = {};
+                    for (const [k, v] of Object.entries(item)) {
+                        const newKey = MAPPING[k] || k;
+                        newItem[newKey] = v;
+                    }
+                    return newItem;
+                });
+            }
+
+            // console.log(JSON.stringify(mappedIssue, null, 2));
+            saveOutput(`issue_${ISSUE_CODE}.json`, mappedIssue);
         } catch (e) {
             console.error('Error fetching issue details:', e);
         }
@@ -88,12 +137,26 @@ async function main() {
             const priceReq = {
                 sCLMID: 'CLMMfdsGetMarketPrice',
                 sTargetIssueCode: ISSUE_CODE,
-                sTargetColumn: 'pDPP,pPRP,pDOP,pDHP,pDLP,pDV' // Removed tDPP:T just to be safe, or check if valid. Example used it. Let's keep it simple first.
+                sTargetColumn: 'pDPP,pPRP,pDOP,pDHP,pDLP,pDV',
+                sJsonOfmt: '4'
             };
-            console.log('Sending Price Req:', priceReq);
             // @ts-ignore
             const priceRes = await client.mfdsGetMarketPrice(priceReq);
-            console.log(JSON.stringify(priceRes, null, 2));
+            saveOutput(`price_${ISSUE_CODE}_raw.json`, priceRes);
+
+            const priceData = (priceRes as any)['aCLMMfdsMarketPrice'];
+            if (Array.isArray(priceData)) {
+                const mappedPrice = priceData.map((item: any) => ({
+                    code: item['sIssueCode'],
+                    open: item['pDOP'],
+                    high: item['pDHP'],
+                    low: item['pDLP'],
+                    current: item['pDPP'],
+                    volume: item['pDV']
+                }));
+                 console.log(JSON.stringify(mappedPrice, null, 2));
+                 saveOutput(`price_${ISSUE_CODE}.json`, mappedPrice);
+            }
         } catch (e) {
             console.error('Error fetching market price:', e);
         }
@@ -104,19 +167,36 @@ async function main() {
             const historyReq = {
                 sCLMID: 'CLMMfdsGetMarketPriceHistory',
                 sIssueCode: ISSUE_CODE,
-                sSizyouC: '00' // TSE
+                sSizyouC: '00',
+                sJsonOfmt: '4'
             };
             // @ts-ignore
             const historyRes = await client.mfdsGetMarketPriceHistory(historyReq);
+            saveOutput(`history_${ISSUE_CODE}_raw.json`, historyRes);
 
-            if (historyRes.aCLMMfdsGetMarketPriceHistory) {
-                const history = historyRes.aCLMMfdsGetMarketPriceHistory;
-                const limitedHistory = history.slice(-30);
-                console.log(`Retrieved ${history.length} records. Showing last ${limitedHistory.length}:`);
-                console.log(JSON.stringify(limitedHistory, null, 2));
-            } else {
-                console.log('No history data returned.');
-                console.log(JSON.stringify(historyRes, null, 2));
+            const historyList = (historyRes as any)['aCLMMfdsMarketPriceHistory'];
+            if (Array.isArray(historyList)) {
+                const firstDate = historyList[0]['sDate'];
+                const lastDate = historyList[historyList.length - 1]['sDate'];
+                console.log(`History range: ${firstDate} -> ${lastDate} (Count: ${historyList.length})`);
+                const isAscending = parseInt(firstDate) < parseInt(lastDate);
+                
+                let targetHistory = [];
+                if (isAscending) {
+                    targetHistory = historyList.slice(-30).reverse();
+                } else {
+                    targetHistory = historyList.slice(0, 30);
+                }
+
+                const mappedHistory = targetHistory.map((item: any) => ({
+                    date: item['sDate'],
+                    open: item['pDOP'],
+                    high: item['pDHP'],
+                    low: item['pDLP'],
+                    close: item['pDPP'],
+                    volume: item['pDV']
+                }));
+                saveOutput(`history_${ISSUE_CODE}.json`, mappedHistory);
             }
         } catch (e) {
             console.error('Error fetching history:', e);
@@ -127,22 +207,60 @@ async function main() {
         try {
             const newsReq = {
                 sCLMID: 'CLMMfdsGetNewsHead',
-                p_IS: ISSUE_CODE // Filter by issue code
+                p_IS: ISSUE_CODE,
+                p_REC_LIMT: '10',
+                sJsonOfmt: '4'
             };
 
             // @ts-ignore
             const newsRes = await client.mfdsGetNewsHead(newsReq);
-            const newsResAny = newsRes as any;
-            if (newsResAny.aCLMMfdsNewsHead) { // Note: Response key is aCLMMfdsNewsHead, not TitleList
-                const news = newsResAny.aCLMMfdsNewsHead.slice(0, 5);
-                console.log(JSON.stringify(news, null, 2));
-            } else {
-                console.log('No news returned or structure different.');
-                console.log(JSON.stringify(newsRes, null, 2));
+            saveOutput(`news_${ISSUE_CODE}_raw.json`, newsRes);
+
+            let targetArray = (newsRes as any)['aCLMMfdsNewsHead'];
+
+            if (targetArray && Array.isArray(targetArray)) {
+                const mappedNews = targetArray.map((item: any) => {
+                    let title = item['p_HDL'] || '';
+                    if (title) {
+                        try {
+                            // 1. Base64 Decode
+                            let buf = Buffer.from(title, 'base64');
+                            let urlEncodedStr = buf.toString('ascii');
+                            
+                            // 2. Decode URL-encoded bytes to Buffer (Binary) manually to handle Shift_JIS
+                            // replace %XX with byte
+                            const rawBytes = [];
+                            for (let i = 0; i < urlEncodedStr.length; i++) {
+                                if (urlEncodedStr[i] === '%' && i + 2 < urlEncodedStr.length) {
+                                    const code = urlEncodedStr.slice(i + 1, i + 3);
+                                    rawBytes.push(parseInt(code, 16));
+                                    i += 2;
+                                } else {
+                                    rawBytes.push(urlEncodedStr.charCodeAt(i));
+                                }
+                            }
+                            const finalBuf = Buffer.from(rawBytes);
+
+                            // 3. Decode Shift_JIS
+                            // @ts-ignore
+                            title = require('iconv-lite').decode(finalBuf, 'Shift_JIS');
+                        } catch (e) {
+                            title = `(Decode Failed: ${title}) ${e}`;
+                        }
+                    }
+
+                    return {
+                        id: item['p_ID'],
+                        date: item['p_DT'],
+                        time: item['p_TM'],
+                        title: title
+                    };
+                });
+                saveOutput(`news_${ISSUE_CODE}.json`, mappedNews);
             }
+
         } catch (e) {
-            console.log('Skipping news info due to uncertainty in parameters.');
-            console.error(e);
+            console.error('Error fetching news:', e);
         }
 
     } catch (error) {

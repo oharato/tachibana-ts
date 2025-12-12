@@ -50,13 +50,18 @@ async function processHtml(): Promise<void> {
 
         chunks.each((index, element) => {
             const chunkId = index + 1;
-            const outputPath = path.join(__dirname, `../dist/ComT${chunkId}.md`);
+            const title = $(element).text().trim().replace(/\s+/g, '_');
+            const safeTitle = title.replace(/[\\/:*?"<>|]/g, '-');
+            const filename = `${chunkId}_${safeTitle}.md`;
+            const outputPath = path.join(path.resolve(process.cwd(), CONFIG.OUTPUT_DIR), filename);
 
             // コンテンツの結合処理
-            let combinedHtml = $(element).html() || '';
+            let combinedHtml = `<h1>${$(element).html() || ''}</h1>`;
             const next = $(element).next();
             if (next.is('ol')) {
                 combinedHtml += next.html() || '';
+            } else if (next.is('table')) {
+                combinedHtml += $.html(next) || '';
             }
 
             // DOMプロセッサーの初期化

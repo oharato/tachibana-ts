@@ -110,7 +110,7 @@ class TachibanaClient {
             '872': 'sUrlRequest',
             '928': 'sKinsyouhouMidokuFlg'
         };
-        const mapped = { ...res };
+        const mapped = Object.assign({}, res);
         for (const [key, val] of Object.entries(res)) {
             if (MAPPING[key]) {
                 mapped[MAPPING[key]] = val;
@@ -137,12 +137,7 @@ class TachibanaClient {
         const ttt = String(now.getMilliseconds()).padStart(3, '0');
         const p_sd_date = `${yyyy}.${mm}.${dd}-${hh}:${mn}:${ss}.${ttt}`;
         // Construct full request object
-        const fullReq = {
-            // @ts-ignore
-            ...req,
-            p_no: this.getNextPNo(),
-            p_sd_date: p_sd_date
-        };
+        const fullReq = Object.assign(Object.assign({}, req), { p_no: this.getNextPNo(), p_sd_date: p_sd_date });
         const jsonStr = JSON.stringify(fullReq);
         const response = await this.client.get(url, {
             params: jsonStr,
@@ -175,12 +170,7 @@ class TachibanaClient {
         const ttt = String(now.getMilliseconds()).padStart(3, '0');
         const p_sd_date = `${yyyy}.${mm}.${dd}-${hh}:${mn}:${ss}.${ttt}`;
         // Construct full request object
-        const fullReq = {
-            // @ts-ignore
-            ...req,
-            p_no: this.getNextPNo(),
-            p_sd_date: p_sd_date
-        };
+        const fullReq = Object.assign(Object.assign({}, req), { p_no: this.getNextPNo(), p_sd_date: p_sd_date });
         const jsonStr = JSON.stringify(fullReq);
         const response = await this.client.get(url, {
             params: jsonStr,
@@ -213,12 +203,7 @@ class TachibanaClient {
         const ttt = String(now.getMilliseconds()).padStart(3, '0');
         const p_sd_date = `${yyyy}.${mm}.${dd}-${hh}:${mn}:${ss}.${ttt}`;
         // Construct full request object
-        const fullReq = {
-            // @ts-ignore
-            ...req,
-            p_no: this.getNextPNo(),
-            p_sd_date: p_sd_date
-        };
+        const fullReq = Object.assign(Object.assign({}, req), { p_no: this.getNextPNo(), p_sd_date: p_sd_date });
         const jsonStr = JSON.stringify(fullReq);
         const response = await this.client.get(url, {
             params: jsonStr,
@@ -251,12 +236,7 @@ class TachibanaClient {
         const ttt = String(now.getMilliseconds()).padStart(3, '0');
         const p_sd_date = `${yyyy}.${mm}.${dd}-${hh}:${mn}:${ss}.${ttt}`;
         // Construct full request object
-        const fullReq = {
-            // @ts-ignore
-            ...req,
-            p_no: this.getNextPNo(),
-            p_sd_date: p_sd_date
-        };
+        const fullReq = Object.assign(Object.assign({}, req), { p_no: this.getNextPNo(), p_sd_date: p_sd_date });
         const jsonStr = JSON.stringify(fullReq);
         const response = await this.client.get(url, {
             params: jsonStr,
@@ -289,12 +269,7 @@ class TachibanaClient {
         const ttt = String(now.getMilliseconds()).padStart(3, '0');
         const p_sd_date = `${yyyy}.${mm}.${dd}-${hh}:${mn}:${ss}.${ttt}`;
         // Construct full request object
-        const fullReq = {
-            // @ts-ignore
-            ...req,
-            p_no: this.getNextPNo(),
-            p_sd_date: p_sd_date
-        };
+        const fullReq = Object.assign(Object.assign({}, req), { p_no: this.getNextPNo(), p_sd_date: p_sd_date });
         const jsonStr = JSON.stringify(fullReq);
         const response = await this.client.get(url, {
             params: jsonStr,
@@ -327,12 +302,7 @@ class TachibanaClient {
         const ttt = String(now.getMilliseconds()).padStart(3, '0');
         const p_sd_date = `${yyyy}.${mm}.${dd}-${hh}:${mn}:${ss}.${ttt}`;
         // Construct full request object
-        const fullReq = {
-            // @ts-ignore
-            ...req,
-            p_no: this.getNextPNo(),
-            p_sd_date: p_sd_date
-        };
+        const fullReq = Object.assign(Object.assign({}, req), { p_no: this.getNextPNo(), p_sd_date: p_sd_date });
         const jsonStr = JSON.stringify(fullReq);
         const response = await this.client.get(url, {
             params: jsonStr,
@@ -365,12 +335,7 @@ class TachibanaClient {
         const ttt = String(now.getMilliseconds()).padStart(3, '0');
         const p_sd_date = `${yyyy}.${mm}.${dd}-${hh}:${mn}:${ss}.${ttt}`;
         // Construct full request object
-        const fullReq = {
-            // @ts-ignore
-            ...req,
-            p_no: this.getNextPNo(),
-            p_sd_date: p_sd_date
-        };
+        const fullReq = Object.assign(Object.assign({}, req), { p_no: this.getNextPNo(), p_sd_date: p_sd_date });
         const jsonStr = JSON.stringify(fullReq);
         const response = await this.client.get(url, {
             params: jsonStr,
@@ -403,12 +368,7 @@ class TachibanaClient {
         const ttt = String(now.getMilliseconds()).padStart(3, '0');
         const p_sd_date = `${yyyy}.${mm}.${dd}-${hh}:${mn}:${ss}.${ttt}`;
         // Construct full request object
-        const fullReq = {
-            // @ts-ignore
-            ...req,
-            p_no: this.getNextPNo(),
-            p_sd_date: p_sd_date
-        };
+        const fullReq = Object.assign(Object.assign({}, req), { p_no: this.getNextPNo(), p_sd_date: p_sd_date });
         const jsonStr = JSON.stringify(fullReq);
         const response = await this.client.get(url, {
             params: jsonStr,
@@ -441,12 +401,7 @@ class TachibanaClient {
         const ttt = String(now.getMilliseconds()).padStart(3, '0');
         const p_sd_date = `${yyyy}.${mm}.${dd}-${hh}:${mn}:${ss}.${ttt}`;
         // Construct full request object
-        const fullReq = {
-            // @ts-ignore
-            ...req,
-            p_no: this.getNextPNo(),
-            p_sd_date: p_sd_date
-        };
+        const fullReq = Object.assign(Object.assign({}, req), { p_no: this.getNextPNo(), p_sd_date: p_sd_date });
         const jsonStr = JSON.stringify(fullReq);
         const response = await this.client.get(url, {
             params: jsonStr,
@@ -479,12 +434,7 @@ class TachibanaClient {
         const ttt = String(now.getMilliseconds()).padStart(3, '0');
         const p_sd_date = `${yyyy}.${mm}.${dd}-${hh}:${mn}:${ss}.${ttt}`;
         // Construct full request object
-        const fullReq = {
-            // @ts-ignore
-            ...req,
-            p_no: this.getNextPNo(),
-            p_sd_date: p_sd_date
-        };
+        const fullReq = Object.assign(Object.assign({}, req), { p_no: this.getNextPNo(), p_sd_date: p_sd_date });
         const jsonStr = JSON.stringify(fullReq);
         const response = await this.client.get(url, {
             params: jsonStr,
@@ -517,12 +467,7 @@ class TachibanaClient {
         const ttt = String(now.getMilliseconds()).padStart(3, '0');
         const p_sd_date = `${yyyy}.${mm}.${dd}-${hh}:${mn}:${ss}.${ttt}`;
         // Construct full request object
-        const fullReq = {
-            // @ts-ignore
-            ...req,
-            p_no: this.getNextPNo(),
-            p_sd_date: p_sd_date
-        };
+        const fullReq = Object.assign(Object.assign({}, req), { p_no: this.getNextPNo(), p_sd_date: p_sd_date });
         const jsonStr = JSON.stringify(fullReq);
         const response = await this.client.get(url, {
             params: jsonStr,
@@ -555,12 +500,7 @@ class TachibanaClient {
         const ttt = String(now.getMilliseconds()).padStart(3, '0');
         const p_sd_date = `${yyyy}.${mm}.${dd}-${hh}:${mn}:${ss}.${ttt}`;
         // Construct full request object
-        const fullReq = {
-            // @ts-ignore
-            ...req,
-            p_no: this.getNextPNo(),
-            p_sd_date: p_sd_date
-        };
+        const fullReq = Object.assign(Object.assign({}, req), { p_no: this.getNextPNo(), p_sd_date: p_sd_date });
         const jsonStr = JSON.stringify(fullReq);
         const response = await this.client.get(url, {
             params: jsonStr,
@@ -593,12 +533,7 @@ class TachibanaClient {
         const ttt = String(now.getMilliseconds()).padStart(3, '0');
         const p_sd_date = `${yyyy}.${mm}.${dd}-${hh}:${mn}:${ss}.${ttt}`;
         // Construct full request object
-        const fullReq = {
-            // @ts-ignore
-            ...req,
-            p_no: this.getNextPNo(),
-            p_sd_date: p_sd_date
-        };
+        const fullReq = Object.assign(Object.assign({}, req), { p_no: this.getNextPNo(), p_sd_date: p_sd_date });
         const jsonStr = JSON.stringify(fullReq);
         const response = await this.client.get(url, {
             params: jsonStr,
@@ -631,12 +566,7 @@ class TachibanaClient {
         const ttt = String(now.getMilliseconds()).padStart(3, '0');
         const p_sd_date = `${yyyy}.${mm}.${dd}-${hh}:${mn}:${ss}.${ttt}`;
         // Construct full request object
-        const fullReq = {
-            // @ts-ignore
-            ...req,
-            p_no: this.getNextPNo(),
-            p_sd_date: p_sd_date
-        };
+        const fullReq = Object.assign(Object.assign({}, req), { p_no: this.getNextPNo(), p_sd_date: p_sd_date });
         const jsonStr = JSON.stringify(fullReq);
         const response = await this.client.get(url, {
             params: jsonStr,
@@ -669,12 +599,7 @@ class TachibanaClient {
         const ttt = String(now.getMilliseconds()).padStart(3, '0');
         const p_sd_date = `${yyyy}.${mm}.${dd}-${hh}:${mn}:${ss}.${ttt}`;
         // Construct full request object
-        const fullReq = {
-            // @ts-ignore
-            ...req,
-            p_no: this.getNextPNo(),
-            p_sd_date: p_sd_date
-        };
+        const fullReq = Object.assign(Object.assign({}, req), { p_no: this.getNextPNo(), p_sd_date: p_sd_date });
         const jsonStr = JSON.stringify(fullReq);
         const response = await this.client.get(url, {
             params: jsonStr,
@@ -707,12 +632,7 @@ class TachibanaClient {
         const ttt = String(now.getMilliseconds()).padStart(3, '0');
         const p_sd_date = `${yyyy}.${mm}.${dd}-${hh}:${mn}:${ss}.${ttt}`;
         // Construct full request object
-        const fullReq = {
-            // @ts-ignore
-            ...req,
-            p_no: this.getNextPNo(),
-            p_sd_date: p_sd_date
-        };
+        const fullReq = Object.assign(Object.assign({}, req), { p_no: this.getNextPNo(), p_sd_date: p_sd_date });
         const jsonStr = JSON.stringify(fullReq);
         const response = await this.client.get(url, {
             params: jsonStr,
@@ -745,12 +665,7 @@ class TachibanaClient {
         const ttt = String(now.getMilliseconds()).padStart(3, '0');
         const p_sd_date = `${yyyy}.${mm}.${dd}-${hh}:${mn}:${ss}.${ttt}`;
         // Construct full request object
-        const fullReq = {
-            // @ts-ignore
-            ...req,
-            p_no: this.getNextPNo(),
-            p_sd_date: p_sd_date
-        };
+        const fullReq = Object.assign(Object.assign({}, req), { p_no: this.getNextPNo(), p_sd_date: p_sd_date });
         const jsonStr = JSON.stringify(fullReq);
         const response = await this.client.get(url, {
             params: jsonStr,
@@ -783,12 +698,7 @@ class TachibanaClient {
         const ttt = String(now.getMilliseconds()).padStart(3, '0');
         const p_sd_date = `${yyyy}.${mm}.${dd}-${hh}:${mn}:${ss}.${ttt}`;
         // Construct full request object
-        const fullReq = {
-            // @ts-ignore
-            ...req,
-            p_no: this.getNextPNo(),
-            p_sd_date: p_sd_date
-        };
+        const fullReq = Object.assign(Object.assign({}, req), { p_no: this.getNextPNo(), p_sd_date: p_sd_date });
         const jsonStr = JSON.stringify(fullReq);
         const response = await this.client.get(url, {
             params: jsonStr,
@@ -807,9 +717,9 @@ class TachibanaClient {
          * Category: Request
          */
     async mfdsGetMasterData(req) {
-        const url = this.requestUrl;
+        const url = this.masterUrl;
         if (!url)
-            throw new Error("URL for category Request is not set. Please login first or set it manually.");
+            throw new Error("URL for category Master is not set. Please login first or set it manually.");
         // Helper to format date: yyyy.mm.dd-hh:mn:ss.ttt
         const now = new Date();
         const yyyy = now.getFullYear();
@@ -821,12 +731,7 @@ class TachibanaClient {
         const ttt = String(now.getMilliseconds()).padStart(3, '0');
         const p_sd_date = `${yyyy}.${mm}.${dd}-${hh}:${mn}:${ss}.${ttt}`;
         // Construct full request object
-        const fullReq = {
-            // @ts-ignore
-            ...req,
-            p_no: this.getNextPNo(),
-            p_sd_date: p_sd_date
-        };
+        const fullReq = Object.assign(Object.assign({}, req), { p_no: this.getNextPNo(), p_sd_date: p_sd_date });
         const jsonStr = JSON.stringify(fullReq);
         const response = await this.client.get(url, {
             params: jsonStr,
@@ -845,9 +750,9 @@ class TachibanaClient {
          * Category: Request
          */
     async mfdsGetNewsHead(req) {
-        const url = this.requestUrl;
+        const url = this.masterUrl;
         if (!url)
-            throw new Error("URL for category Request is not set. Please login first or set it manually.");
+            throw new Error("URL for category Master is not set. Please login first or set it manually.");
         // Helper to format date: yyyy.mm.dd-hh:mn:ss.ttt
         const now = new Date();
         const yyyy = now.getFullYear();
@@ -859,12 +764,7 @@ class TachibanaClient {
         const ttt = String(now.getMilliseconds()).padStart(3, '0');
         const p_sd_date = `${yyyy}.${mm}.${dd}-${hh}:${mn}:${ss}.${ttt}`;
         // Construct full request object
-        const fullReq = {
-            // @ts-ignore
-            ...req,
-            p_no: this.getNextPNo(),
-            p_sd_date: p_sd_date
-        };
+        const fullReq = Object.assign(Object.assign({}, req), { p_no: this.getNextPNo(), p_sd_date: p_sd_date });
         const jsonStr = JSON.stringify(fullReq);
         const response = await this.client.get(url, {
             params: jsonStr,
@@ -883,9 +783,9 @@ class TachibanaClient {
          * Category: Request
          */
     async mfdsGetNewsBody(req) {
-        const url = this.requestUrl;
+        const url = this.masterUrl;
         if (!url)
-            throw new Error("URL for category Request is not set. Please login first or set it manually.");
+            throw new Error("URL for category Master is not set. Please login first or set it manually.");
         // Helper to format date: yyyy.mm.dd-hh:mn:ss.ttt
         const now = new Date();
         const yyyy = now.getFullYear();
@@ -897,12 +797,7 @@ class TachibanaClient {
         const ttt = String(now.getMilliseconds()).padStart(3, '0');
         const p_sd_date = `${yyyy}.${mm}.${dd}-${hh}:${mn}:${ss}.${ttt}`;
         // Construct full request object
-        const fullReq = {
-            // @ts-ignore
-            ...req,
-            p_no: this.getNextPNo(),
-            p_sd_date: p_sd_date
-        };
+        const fullReq = Object.assign(Object.assign({}, req), { p_no: this.getNextPNo(), p_sd_date: p_sd_date });
         const jsonStr = JSON.stringify(fullReq);
         const response = await this.client.get(url, {
             params: jsonStr,
@@ -921,9 +816,9 @@ class TachibanaClient {
          * Category: Request
          */
     async mfdsGetIssueDetail(req) {
-        const url = this.requestUrl;
+        const url = this.masterUrl;
         if (!url)
-            throw new Error("URL for category Request is not set. Please login first or set it manually.");
+            throw new Error("URL for category Master is not set. Please login first or set it manually.");
         // Helper to format date: yyyy.mm.dd-hh:mn:ss.ttt
         const now = new Date();
         const yyyy = now.getFullYear();
@@ -935,12 +830,7 @@ class TachibanaClient {
         const ttt = String(now.getMilliseconds()).padStart(3, '0');
         const p_sd_date = `${yyyy}.${mm}.${dd}-${hh}:${mn}:${ss}.${ttt}`;
         // Construct full request object
-        const fullReq = {
-            // @ts-ignore
-            ...req,
-            p_no: this.getNextPNo(),
-            p_sd_date: p_sd_date
-        };
+        const fullReq = Object.assign(Object.assign({}, req), { p_no: this.getNextPNo(), p_sd_date: p_sd_date });
         const jsonStr = JSON.stringify(fullReq);
         const response = await this.client.get(url, {
             params: jsonStr,
@@ -959,9 +849,9 @@ class TachibanaClient {
          * Category: Request
          */
     async mfdsGetSyoukinZan(req) {
-        const url = this.requestUrl;
+        const url = this.masterUrl;
         if (!url)
-            throw new Error("URL for category Request is not set. Please login first or set it manually.");
+            throw new Error("URL for category Master is not set. Please login first or set it manually.");
         // Helper to format date: yyyy.mm.dd-hh:mn:ss.ttt
         const now = new Date();
         const yyyy = now.getFullYear();
@@ -973,12 +863,7 @@ class TachibanaClient {
         const ttt = String(now.getMilliseconds()).padStart(3, '0');
         const p_sd_date = `${yyyy}.${mm}.${dd}-${hh}:${mn}:${ss}.${ttt}`;
         // Construct full request object
-        const fullReq = {
-            // @ts-ignore
-            ...req,
-            p_no: this.getNextPNo(),
-            p_sd_date: p_sd_date
-        };
+        const fullReq = Object.assign(Object.assign({}, req), { p_no: this.getNextPNo(), p_sd_date: p_sd_date });
         const jsonStr = JSON.stringify(fullReq);
         const response = await this.client.get(url, {
             params: jsonStr,
@@ -997,9 +882,9 @@ class TachibanaClient {
          * Category: Request
          */
     async mfdsGetShinyouZan(req) {
-        const url = this.requestUrl;
+        const url = this.masterUrl;
         if (!url)
-            throw new Error("URL for category Request is not set. Please login first or set it manually.");
+            throw new Error("URL for category Master is not set. Please login first or set it manually.");
         // Helper to format date: yyyy.mm.dd-hh:mn:ss.ttt
         const now = new Date();
         const yyyy = now.getFullYear();
@@ -1011,12 +896,7 @@ class TachibanaClient {
         const ttt = String(now.getMilliseconds()).padStart(3, '0');
         const p_sd_date = `${yyyy}.${mm}.${dd}-${hh}:${mn}:${ss}.${ttt}`;
         // Construct full request object
-        const fullReq = {
-            // @ts-ignore
-            ...req,
-            p_no: this.getNextPNo(),
-            p_sd_date: p_sd_date
-        };
+        const fullReq = Object.assign(Object.assign({}, req), { p_no: this.getNextPNo(), p_sd_date: p_sd_date });
         const jsonStr = JSON.stringify(fullReq);
         const response = await this.client.get(url, {
             params: jsonStr,
@@ -1035,9 +915,9 @@ class TachibanaClient {
          * Category: Request
          */
     async mfdsGetHibuInfo(req) {
-        const url = this.requestUrl;
+        const url = this.masterUrl;
         if (!url)
-            throw new Error("URL for category Request is not set. Please login first or set it manually.");
+            throw new Error("URL for category Master is not set. Please login first or set it manually.");
         // Helper to format date: yyyy.mm.dd-hh:mn:ss.ttt
         const now = new Date();
         const yyyy = now.getFullYear();
@@ -1049,12 +929,7 @@ class TachibanaClient {
         const ttt = String(now.getMilliseconds()).padStart(3, '0');
         const p_sd_date = `${yyyy}.${mm}.${dd}-${hh}:${mn}:${ss}.${ttt}`;
         // Construct full request object
-        const fullReq = {
-            // @ts-ignore
-            ...req,
-            p_no: this.getNextPNo(),
-            p_sd_date: p_sd_date
-        };
+        const fullReq = Object.assign(Object.assign({}, req), { p_no: this.getNextPNo(), p_sd_date: p_sd_date });
         const jsonStr = JSON.stringify(fullReq);
         const response = await this.client.get(url, {
             params: jsonStr,
@@ -1073,9 +948,9 @@ class TachibanaClient {
          * Category: Request
          */
     async mfdsGetMarketPrice(req) {
-        const url = this.requestUrl;
+        const url = this.priceUrl;
         if (!url)
-            throw new Error("URL for category Request is not set. Please login first or set it manually.");
+            throw new Error("URL for category Price is not set. Please login first or set it manually.");
         // Helper to format date: yyyy.mm.dd-hh:mn:ss.ttt
         const now = new Date();
         const yyyy = now.getFullYear();
@@ -1087,12 +962,7 @@ class TachibanaClient {
         const ttt = String(now.getMilliseconds()).padStart(3, '0');
         const p_sd_date = `${yyyy}.${mm}.${dd}-${hh}:${mn}:${ss}.${ttt}`;
         // Construct full request object
-        const fullReq = {
-            // @ts-ignore
-            ...req,
-            p_no: this.getNextPNo(),
-            p_sd_date: p_sd_date
-        };
+        const fullReq = Object.assign(Object.assign({}, req), { p_no: this.getNextPNo(), p_sd_date: p_sd_date });
         const jsonStr = JSON.stringify(fullReq);
         const response = await this.client.get(url, {
             params: jsonStr,
@@ -1111,9 +981,9 @@ class TachibanaClient {
          * Category: Request
          */
     async mfdsGetMarketPriceHistory(req) {
-        const url = this.requestUrl;
+        const url = this.priceUrl;
         if (!url)
-            throw new Error("URL for category Request is not set. Please login first or set it manually.");
+            throw new Error("URL for category Price is not set. Please login first or set it manually.");
         // Helper to format date: yyyy.mm.dd-hh:mn:ss.ttt
         const now = new Date();
         const yyyy = now.getFullYear();
@@ -1125,12 +995,7 @@ class TachibanaClient {
         const ttt = String(now.getMilliseconds()).padStart(3, '0');
         const p_sd_date = `${yyyy}.${mm}.${dd}-${hh}:${mn}:${ss}.${ttt}`;
         // Construct full request object
-        const fullReq = {
-            // @ts-ignore
-            ...req,
-            p_no: this.getNextPNo(),
-            p_sd_date: p_sd_date
-        };
+        const fullReq = Object.assign(Object.assign({}, req), { p_no: this.getNextPNo(), p_sd_date: p_sd_date });
         const jsonStr = JSON.stringify(fullReq);
         const response = await this.client.get(url, {
             params: jsonStr,

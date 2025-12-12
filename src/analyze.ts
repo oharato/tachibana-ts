@@ -1,7 +1,9 @@
 import * as fs from 'fs';
 import * as cheerio from 'cheerio';
 
-const html = fs.readFileSync('target.html', 'utf8');
+import { CONFIG } from './config';
+
+const html = fs.readFileSync(CONFIG.CACHE_FILE, 'utf8');
 const $ = cheerio.load(html);
 
 // Select the first ordered list
