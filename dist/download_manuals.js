@@ -42,12 +42,40 @@ const path_1 = __importDefault(require("path"));
 // @ts-ignore
 const pdfImport = __importStar(require("pdf-parse"));
 const pdfModule = pdfImport;
+const config_1 = require("./config");
 const MANUALS_DIR = path_1.default.resolve(process.cwd(), 'manuals');
-const PDF_URLS = [
-    'https://www.e-shiten.jp/e_api/api_overview_v4r7.pdf',
-    'https://www.e-shiten.jp/e_api/api_request_if_v4r7.pdf',
-    'https://www.e-shiten.jp/e_api/api_request_if_master_v4r5.pdf'
-];
+const HTML_PATH = path_1.default.resolve(process.cwd(), config_1.CONFIG.CACHE_FILE);
+const BASE_URL = 'https://www.e-shiten.jp/e_api/';
+function extractPdfUrlsFromHtml() {
+    if (!fs_1.default.existsSync(HTML_PATH)) {
+        console.warn('target.html not found, using default URL list.');
+        return [
+            'https://www.e-shiten.jp/e_api/api_overview_v4r7.pdf',
+            'https://www.e-shiten.jp/e_api/api_request_if_v4r7.pdf',
+            'https://www.e-shiten.jp/e_api/api_request_if_master_v4r5.pdf'
+        ];
+    }
+    const content = fs_1.default.readFileSync(HTML_PATH, 'utf-8');
+    const urls = new Set();
+    // Regex to match .pdf filenames in href or window.open
+    // Matches: 'foo.pdf', "foo.pdf" inside strings
+    const regex = /['"]([^'"]+\.pdf)['"]/gi;
+    let match;
+    while ((match = regex.exec(content)) !== null) {
+        const filename = match[1];
+        // Ensure it's a simple filename or relative path, construct full URL
+        if (!filename.startsWith('http')) {
+            urls.add(BASE_URL + filename);
+        }
+        else {
+            urls.add(filename);
+        }
+    }
+    const list = Array.from(urls);
+    console.log('Extracted PDF URLs:', list);
+    return list;
+}
+const PDF_URLS = extractPdfUrlsFromHtml();
 async function ensureDir(dir) {
     if (!fs_1.default.existsSync(dir)) {
         fs_1.default.mkdirSync(dir, { recursive: true });

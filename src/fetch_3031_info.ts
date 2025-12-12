@@ -1,6 +1,6 @@
 import 'dotenv/config';
-import { TachibanaClient } from './sdk/client';
-import { CLMAuthLoginRequest, CLMMfdsGetMarketPrice, CLMMfdsGetMarketPriceHistory, CLMMfdsGetIssueDetail, CLMMfdsGetNewsHead } from './sdk/types';
+import { TachibanaClient } from './sdk/internal/client';
+import { CLMAuthLoginRequest, CLMMfdsGetMarketPrice, CLMMfdsGetMarketPriceHistory, CLMMfdsGetIssueDetail, CLMMfdsGetNewsHead } from './sdk/internal/types';
 import { loadSession, saveSession } from './session_manager';
 import fs from 'fs';
 import path from 'path';

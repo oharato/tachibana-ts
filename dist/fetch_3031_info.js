@@ -4,7 +4,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
 };
 Object.defineProperty(exports, "__esModule", { value: true });
 require("dotenv/config");
-const client_1 = require("./sdk/client");
+const client_1 = require("./sdk/internal/client");
 const session_manager_1 = require("./session_manager");
 const fs_1 = __importDefault(require("fs"));
 const path_1 = __importDefault(require("path"));

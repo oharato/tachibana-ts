@@ -1,6 +1,6 @@
 import 'dotenv/config';
-import { TachibanaClient } from './sdk/client';
-import { CLMAuthLoginRequest } from './sdk/types';
+import { TachibanaClient } from './sdk/internal/client';
+import { CLMAuthLoginRequest } from './sdk/internal/types';
 
 async function main() {
     const userId = process.env.TACHIBANA_USER_ID;

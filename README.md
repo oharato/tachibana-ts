@@ -1,88 +1,92 @@
-# Tachibana TS
+# tachibana-ts
 
-立花証券e支店のAPIを利用するためのTypeScript/Node.jsプロジェクトです。
-株価情報の取得、マニュアルのダウンロード、APIクライアント(SDK)の生成などが含まれます。
+非公式 立花証券 API SDK & CLI ツール
 
-## ディレクトリ構造と主要ファイル
+## 特徴
+- **型安全性**: TypeScriptによる強力な型定義。
+- **簡単操作**: 複雑なAPIを直感的なメソッド (`getQuote`, `getHistory`) で利用可能。
+- **CLI搭載**: コマンドラインから株価チェックやニュース確認が可能。
+- **セッション管理**: 自動再ログイン、2要素認証(2FA)待機時のインタラクティブリトライ機能、アカウントロック検知機能搭載。
 
-`src` ディレクトリ以下のコードの概要一覧です。
+## インストール
 
-### メインスクリプト
+```bash
+pnpm install
+```
 
-- **`src/fetch_3031_info.ts`**
-  - **概要**: 銘柄コード `3031` (ラクーンHD) の詳細情報、現在値、過去の株価、ニュースを取得し、`out/` ディレクトリにJSON形式で保存します。
-  - **機能**:
-    - セッション管理機能 (ログイン状態の保存・復元)
-    - 取得データの整形 (数値キーから可読キーへのマッピング)
-    - ニュースタイトルのデコード (Base64 + URLエンコード + Shift-JIS対応)
+## CLI の使用方法
 
-- **`src/download_manuals.ts`**
-  - **概要**: `target.html` からPDFマニュアルのURLを抽出し、ダウンロードしてMarkdown形式に変換します。
-  - **機能**:
-    - HTML解析による動的なPDFリンク抽出
-    - PDFのダウンロードとテキスト/画像抽出 (Markdown化)
+開発ツール `tsgo` を使用して実行します。
 
-- **`src/generate_reference_docs.ts`**
-  - **概要**: APIリファレンスのHTML (`target.html` 相当) を取得・解析し、Markdownドキュメントを生成するためのツールです。
-  - **機能**:
-    - HTMLのキャッシュ管理
-    - Shift_JISデコード
-    - HTML -> Markdown 変換 (`turndown` 使用)
+### ログイン
+```bash
+npx tsgo src/cli/index.ts auth login -u <USER_ID> -p <PASSWORD>
+# または .env に TACHIBANA_USER_ID, TACHIBANA_PASSWORD を設定して引数省略可
+```
+電話番号認証など、2要素認証が必要な場合は待機状態になります。認証完了後にコンソールで `y` を入力してリトライしてください。
+アカウントロック（ログイン停止）状態の場合は致命的エラーとして即座に終了します。
 
-- **`src/example-login.ts`**
-  - **概要**: 生成されたSDK (`src/sdk/client.ts`) を使用してログインを行うサンプルスクリプトです。
+### 株価情報の取得
+```bash
+npx tsgo src/cli/index.ts quote 3031 7203
+```
 
-- **`src/analyze.ts`**
-  - **概要**: `target.html` の構造を解析するための簡易スクリプトです (Cheerio使用)。
+### ニュースの取得
+```bash
+npx tsgo src/cli/index.ts news 3031
+```
 
-### 設定・ユーティリティ
+### 履歴の取得
+```bash
+npx tsgo src/cli/index.ts quote history 3031 --days 10
+```
 
-- **`src/config.ts`**
-  - **概要**: プロジェクト全体の設定定数 (ターゲットURL、出力ディレクトリなど) を定義しています。
+### 型定義ドキュメントの表示
+SDKで使用されているデータモデルの仕様を確認できます。
+```bash
+npx tsgo src/cli/index.ts help-types
+```
 
-- **`src/session_manager.ts`**
-  - **概要**: APIセッション情報 (`p_no` や各サーバーURL) を `.cache/session.json` に保存・読み込みするためのヘルパーです。
+## ライブラリとしての使用方法
 
-### SDK (System Development Kit)
+```typescript
+import { Tachibana } from './src/sdk/lib/client';
 
-- **`src/sdk/`**
-  - APIクライアントライブラリ本体です。
-  - `client.ts`: 立花証券APIへのリクエストを行う `TachibanaClient` クラス。
-  - `types.ts`: APIのリクエスト・レスポンスの型定義。
+async function main() {
+    // 環境変数または引数で初期化
+    const client = new Tachibana({
+        userId: process.env.TACHIBANA_USER_ID,
+        password: process.env.TACHIBANA_PASSWORD
+    });
 
-- **`src/sdk-generator/`**
-  - HTMLマニュアルからSDKコードを自動生成するためのツール群です。
-  - `parser.ts`: HTMLからAPI定義をパースします。
-  - `generator.ts`: パース結果から TypeScript コードを生成します。
+    try {
+        // 接続（セッション復元またはログイン）
+        // ログイン処理において、リトライ時の挙動をカスタマイズできます（例：ユーザー入力待ち）
+        // 第3引数のコールバックを省略した場合は、自動で一定回数リトライします
+        await client.login(process.env.TACHIBANA_USER_ID!, process.env.TACHIBANA_PASSWORD!, async (attempt, max) => {
+            console.log(`[Attempt ${attempt}/${max}] 2FA approval required.`);
+            // ここでユーザー入力（Readlineなど）を待つか、単に待機(sleep)する実装を記述
+            // trueを返すとリトライ、falseで中止
+            await new Promise(r => setTimeout(r, 5000));
+            return true; 
+        });
 
-- **`src/utils/`**
-  - 汎用ユーティリティ。
-  - `turndown-service.ts`: HTMLをMarkdownに変換する際の設定。
-  - `dom-processor.ts`: DOM操作のヘルパー関数。
+        // 既にセッションがある場合は単に connect() でも可
+        // await client.connect();
 
-## セットアップ
+        // 株価取得
+        const quote = await client.getStockQuote('3031');
+        console.log(quote);
 
-1. 依存関係のインストール:
-   ```bash
-   npm install
-   ```
+        // ニュース取得
+        const news = await client.getNews('3031');
+        console.log(news);
 
-2. 環境変数の設定:
-   `.env` ファイルを作成し、以下の情報を設定してください。
-   ```env
-   TACHIBANA_USER_ID=your_user_id
-   TACHIBANA_PASSWORD=your_password
-   TACHIBANA_SECOND_PASSWORD=your_second_password
-   ```
+    } catch (e) {
+        console.error(e);
+    }
+}
+```
 
-## 実行方法
-
-- 3031銘柄情報の取得:
-  ```bash
-  npx ts-node src/fetch_3031_info.ts
-  ```
-
-- マニュアルのダウンロードと変換:
-  ```bash
-  npx ts-node src/download_manuals.ts
-  ```
+## ライセンス
+ISC

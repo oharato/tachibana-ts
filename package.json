@@ -23,9 +23,11 @@
     "@types/turndown": "^5.0.6",
     "axios": "^1.13.2",
     "cheerio": "^1.1.2",
+    "commander": "^14.0.2",
     "dotenv": "^17.2.3",
     "iconv-lite": "^0.7.0",
     "pdf-parse": "^2.4.5",
+    "ts-morph": "^27.0.2",
     "turndown": "^7.2.2",
     "turndown-plugin-gfm": "^1.0.2"
   }

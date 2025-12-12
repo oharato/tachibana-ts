@@ -2228,6 +2228,9 @@ sIssueName: string;
 }
 
 export interface CLMMfdsGetNewsHead {
+    p_IS: string;
+    p_REC_LIMT: string;
+    sJsonOfmt: string;
 /**
  * 機能ＩＤ
  * CLMMfdsGetNewsHead |
@@ -2237,12 +2240,12 @@ sCLMID: string;
  * レコード件数
  * 取得（検索条件に合致した全）レコード数<br>下記配列の件数ではない<br> |
  */
-p_REC_MAX: string;
+p_REC_MAX?: string;
 /**
  * 取得リスト
  * 以下項目を配列で応答 |
  */
-aCLMMfdsNewsHead: {
+aCLMMfdsNewsHead?: {
 /**
  * ニュースＩＤ
  * 情報（レコード）識別用ユニーク値 |
@@ -2341,6 +2344,8 @@ p_TX: string;
 }
 
 export interface CLMMfdsGetIssueDetail {
+    sTargetIssueCode: string;
+    sJsonOfmt: string;
 /**
  * 機能ＩＤ
  * CLMMfdsGetIssueDetail |
@@ -2350,7 +2355,7 @@ sCLMID: string;
  * 取得リスト
  * 以下項目を配列で応答 |
  */
-aCLMMfdsIssueDetail: {
+aCLMMfdsIssueDetail?: {
 /**
  * 対象銘柄コード
  * 要求設定値 |
@@ -2620,6 +2625,9 @@ pMBSQ: string;
 export interface CLMMfdsGetHibuInfo {}
 
 export interface CLMMfdsGetMarketPrice {
+    sTargetIssueCode: string;
+    sTargetColumn: string;
+    sJsonOfmt: string;
 /**
  * 機能ＩＤ
  * CLMMfdsGetMarketPrice |
@@ -2629,7 +2637,7 @@ sCLMID: string;
  * 取得リスト
  * 以下項目を配列で応答 |
  */
-aCLMMfdsMarketPrice: {
+aCLMMfdsMarketPrice?: {
 /**
  * 対象銘柄コード
  * 要求設定値 |
@@ -2654,6 +2662,7 @@ tDPPT: string;
 }
 
 export interface CLMMfdsGetMarketPriceHistory {
+    sJsonOfmt: string;
 /**
  * 機能ＩＤ
  * CLMMfdsGetMarketPriceHistory |
@@ -2673,7 +2682,7 @@ sSizyouC: string;
  * 取得リスト
  * 以下項目を配列で応答 |
  */
-aCLMMfdsGetMarketPriceHistory: {
+aCLMMfdsGetMarketPriceHistory?: {
 /**
  * 日付
  * YYYYMMDD |

@@ -1,7 +1,7 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 require("dotenv/config");
-const client_1 = require("./sdk/client");
+const client_1 = require("./sdk/internal/client");
 async function main() {
     const userId = process.env.TACHIBANA_USER_ID;
     const password = process.env.TACHIBANA_PASSWORD;

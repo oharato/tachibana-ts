@@ -35,7 +35,8 @@ var __importStar = (this && this.__importStar) || (function () {
 Object.defineProperty(exports, "__esModule", { value: true });
 const fs = __importStar(require("fs"));
 const cheerio = __importStar(require("cheerio"));
-const html = fs.readFileSync('target.html', 'utf8');
+const config_1 = require("./config");
+const html = fs.readFileSync(config_1.CONFIG.CACHE_FILE, 'utf8');
 const $ = cheerio.load(html);
 // Select the first ordered list
 const rootOl = $('body > ol');
