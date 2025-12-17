@@ -1,5 +1,5 @@
 import 'dotenv/config';
-import { TachibanaClient } from './sdk/internal/client';
+import { TachibanaClient, SessionExpiredError } from './sdk/internal/client';
 import { CLMAuthLoginRequest, CLMMfdsGetMarketPrice, CLMMfdsGetMarketPriceHistory, CLMMfdsGetIssueDetail, CLMMfdsGetNewsHead } from './sdk/internal/types';
 import { loadSession, saveSession } from './session_manager';
 import fs from 'fs';
@@ -14,6 +14,77 @@ function saveOutput(filename: string, data: any) {
     const filePath = path.join(OUT_DIR, filename);
     fs.writeFileSync(filePath, JSON.stringify(data, null, 2));
     console.log(`Saved ${filename}`);
+    console.log(`Saved ${filename}`);
+}
+
+async function refreshSession(client: TachibanaClient, userId: string, password: string): Promise<boolean> {
+    console.log('--- Session Expired. Re-logging in ---');
+    try {
+        await client.waitPhoneAuthConfirmation();
+
+        const loginReq: CLMAuthLoginRequest = {
+            sCLMID: 'CLMAuthLoginRequest',
+            sUserId: userId,
+            sPassword: password
+        };
+        const loginRes = await client.authLogin(loginReq);
+
+        if (loginRes.sResultCode === '0' && loginRes.sUrlRequest) {
+            console.log('Re-login successful.');
+            client.setVirtualUrls({
+                request: loginRes.sUrlRequest,
+                master: loginRes.sUrlMaster,
+                price: loginRes.sUrlPrice,
+                event: loginRes.sUrlEvent || loginRes.sUrlEventWebSocket
+            });
+            // Update session file
+            const currentUrls = client.getVirtualUrls();
+            const finalPNo = client.getPNo();
+            saveSession({
+                urls: currentUrls,
+                p_no: finalPNo.toString(),
+            });
+            return true;
+        } else {
+            console.error(`Re-login failed. Code=${loginRes.sResultCode}`);
+            return false;
+        }
+    } catch (e) {
+        console.error('Re-login error:', e);
+        return false;
+    }
+}
+
+async function executeWithRetry<T>(
+    operationName: string,
+    operation: () => Promise<T>,
+    client: TachibanaClient,
+    userId: string,
+    password: string
+): Promise<T | null> {
+    try {
+        return await operation();
+    } catch (e) {
+        if (e instanceof SessionExpiredError) {
+            console.log(`${operationName}: Session expired. Attempting refresh...`);
+            const refreshed = await refreshSession(client, userId, password);
+            if (refreshed) {
+                console.log(`${operationName}: Retrying after refresh...`);
+                try {
+                    return await operation();
+                } catch (retryError) {
+                    console.error(`${operationName}: Retry failed after refresh:`, retryError);
+                    return null;
+                }
+            } else {
+                console.error(`${operationName}: Session refresh failed.`);
+                return null;
+            }
+        } else {
+            console.error(`${operationName}: Error:`, e);
+            return null;
+        }
+    }
 }
 
 async function main() {
@@ -44,8 +115,12 @@ async function main() {
 
     try {
         if (!loggedIn) {
-            // 1. Login
+            // 1. Initial Login
             console.log('--- Logging in ---');
+            
+            // Wait for phone auth confirmation on initial login too, if requested
+            await client.waitPhoneAuthConfirmation();
+
             const loginReq: CLMAuthLoginRequest = {
                 sCLMID: 'CLMAuthLoginRequest',
                 sUserId: userId,
@@ -56,15 +131,6 @@ async function main() {
 
             // Check success
             if (loginRes.sResultCode !== '0' || !loginRes.sUrlRequest) {
-                // Even if result code is 0, if URL is missing, we are likely in 2FA wait or error.
-                // Retry if code is '0' but url empty? No, usually means 2FA pending.
-                // Actually 2FA pending returns specific code.
-
-                // If p_no error (resultCode 6), we should reset p_no?
-                // But login usually resets p_no context or starts new session?
-                // Login itself needs correct p_no if re-using connection? 
-                // Actually authLogin is usually the start.
-
                 console.error(`Login failed/incomplete. Code=${loginRes.sResultCode}`);
                 if (!loginRes.sUrlRequest) {
                     console.log('No Request URL found. Exiting.');
@@ -90,7 +156,14 @@ async function main() {
             };
             console.log('Sending Issue Req:', issueReq);
             // @ts-ignore
-            const issueRes = await client.mfdsGetIssueDetail(issueReq);
+            const issueRes = await executeWithRetry(
+                'Get Issue Detail',
+                () => client.mfdsGetIssueDetail(issueReq),
+                client,
+                userId,
+                password
+            );
+            if (!issueRes) return;
             saveOutput(`issue_${ISSUE_CODE}_raw.json`, issueRes);
 
             let mappedIssue = null;
@@ -141,7 +214,14 @@ async function main() {
                 sJsonOfmt: '4'
             };
             // @ts-ignore
-            const priceRes = await client.mfdsGetMarketPrice(priceReq);
+            const priceRes = await executeWithRetry(
+                'Get Market Price',
+                () => client.mfdsGetMarketPrice(priceReq),
+                client,
+                userId,
+                password
+            );
+            if (!priceRes) return;
             saveOutput(`price_${ISSUE_CODE}_raw.json`, priceRes);
 
             const priceData = (priceRes as any)['aCLMMfdsMarketPrice'];
@@ -171,7 +251,14 @@ async function main() {
                 sJsonOfmt: '4'
             };
             // @ts-ignore
-            const historyRes = await client.mfdsGetMarketPriceHistory(historyReq);
+            const historyRes = await executeWithRetry(
+                'Get Market Price History',
+                () => client.mfdsGetMarketPriceHistory(historyReq),
+                client,
+                userId,
+                password
+            );
+            if (!historyRes) return;
             saveOutput(`history_${ISSUE_CODE}_raw.json`, historyRes);
 
             const historyList = (historyRes as any)['aCLMMfdsMarketPriceHistory'];
@@ -213,7 +300,14 @@ async function main() {
             };
 
             // @ts-ignore
-            const newsRes = await client.mfdsGetNewsHead(newsReq);
+            const newsRes = await executeWithRetry(
+                'Get News Head',
+                () => client.mfdsGetNewsHead(newsReq),
+                client,
+                userId,
+                password
+            );
+            if (!newsRes) return;
             saveOutput(`news_${ISSUE_CODE}_raw.json`, newsRes);
 
             let targetArray = (newsRes as any)['aCLMMfdsNewsHead'];

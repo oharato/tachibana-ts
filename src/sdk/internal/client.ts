@@ -1,6 +1,14 @@
 import axios, { AxiosInstance } from 'axios';
 import * as iconv from 'iconv-lite';
+import * as readline from 'readline';
 import { CLMAuthLoginRequest, CLMAuthLoginAck, CLMAuthLogoutRequest, CLMAuthLogoutAck, CLMKabuNewOrder, CLMKabuCorrectOrder, CLMKabuCancelOrder, CLMKabuCancelOrderAll, CLMGenbutuKabuList, CLMShinyouTategyokuList, CLMZanKaiKanougaku, CLMZanShinkiKanoIjiritu, CLMZanUriKanousuu, CLMOrderList, CLMOrderListDetail, CLMZanKaiSummary, CLMZanKaiKanougakuSuii, CLMZanKaiGenbutuKaitukeSyousai, CLMZanKaiSinyouSinkidateSyousai, CLMZanRealHosyoukinRitu, CLMMfdsGetMasterData, CLMMfdsGetNewsHead, CLMMfdsGetNewsBody, CLMMfdsGetIssueDetail, CLMMfdsGetSyoukinZan, CLMMfdsGetShinyouZan, CLMMfdsGetHibuInfo, CLMMfdsGetMarketPrice, CLMMfdsGetMarketPriceHistory } from './types';
+
+export class SessionExpiredError extends Error {
+    constructor(message?: string) {
+        super(message || 'Session expired (p_errno: 2)');
+        this.name = 'SessionExpiredError';
+    }
+}
 
 export class TachibanaClient {
     private client: AxiosInstance;
@@ -94,13 +102,9 @@ export class TachibanaClient {
     }
 
     /**
-         * ログイン
-         * Category: Auth
-         */
-    async authLogin(req: CLMAuthLoginRequest): Promise<CLMAuthLoginAck> {
-        const url = this.authUrl;
-        if (!url) throw new Error("URL for category Auth is not set. Please login first or set it manually.");
-
+     * Helper to send request, handle encoding, and check for errors
+     */
+    private async sendRequest<T>(url: string, req: any): Promise<T> {
         // Helper to format date: yyyy.mm.dd-hh:mn:ss.ttt
         const now = new Date();
         const yyyy = now.getFullYear();
@@ -114,7 +118,6 @@ export class TachibanaClient {
 
         // Construct full request object
         const fullReq = {
-            // @ts-ignore
             ...req,
             p_no: this.getNextPNo(),
             p_sd_date: p_sd_date
@@ -133,7 +136,40 @@ export class TachibanaClient {
         // Decode Shift_JIS
         const decoded = iconv.decode(Buffer.from(response.data), 'Shift_JIS');
         const parsed = JSON.parse(decoded);
+
+        // Check for session expiration
+        if (parsed.p_errno === '2') {
+            throw new SessionExpiredError();
+        }
+
         return this.mapResponse(parsed);
+    }
+
+    /**
+     * Wait for user to confirm phone authentication
+     */
+    async waitPhoneAuthConfirmation(): Promise<void> {
+        const rl = readline.createInterface({
+            input: process.stdin,
+            output: process.stdout
+        });
+
+        return new Promise((resolve) => {
+            rl.question('Please complete phone authentication and press Enter...', () => {
+                rl.close();
+                resolve();
+            });
+        });
+    }
+
+    /**
+         * ログイン
+         * Category: Auth
+         */
+    async authLogin(req: CLMAuthLoginRequest): Promise<CLMAuthLoginAck> {
+        const url = this.authUrl;
+        if (!url) throw new Error("URL for category Auth is not set. Please login first or set it manually.");
+        return this.sendRequest<CLMAuthLoginAck>(url, req);
     }
 
     /**
@@ -143,40 +179,7 @@ export class TachibanaClient {
     async authLogout(req: CLMAuthLogoutRequest): Promise<CLMAuthLogoutAck> {
         const url = this.authUrl;
         if (!url) throw new Error("URL for category Auth is not set. Please login first or set it manually.");
-
-        // Helper to format date: yyyy.mm.dd-hh:mn:ss.ttt
-        const now = new Date();
-        const yyyy = now.getFullYear();
-        const mm = String(now.getMonth() + 1).padStart(2, '0');
-        const dd = String(now.getDate()).padStart(2, '0');
-        const hh = String(now.getHours()).padStart(2, '0');
-        const mn = String(now.getMinutes()).padStart(2, '0');
-        const ss = String(now.getSeconds()).padStart(2, '0');
-        const ttt = String(now.getMilliseconds()).padStart(3, '0');
-        const p_sd_date = `${yyyy}.${mm}.${dd}-${hh}:${mn}:${ss}.${ttt}`;
-
-        // Construct full request object
-        const fullReq = {
-            // @ts-ignore
-            ...req,
-            p_no: this.getNextPNo(),
-            p_sd_date: p_sd_date
-        };
-
-        const jsonStr = JSON.stringify(fullReq);
-
-        const response = await this.client.get(url, {
-            params: jsonStr,
-            paramsSerializer: (params) => {
-                return params as unknown as string;
-            },
-            responseType: 'arraybuffer'
-        });
-
-        // Decode Shift_JIS
-        const decoded = iconv.decode(Buffer.from(response.data), 'Shift_JIS');
-        const parsed = JSON.parse(decoded);
-        return this.mapResponse(parsed);
+        return this.sendRequest<CLMAuthLogoutAck>(url, req);
     }
 
     /**
@@ -186,40 +189,7 @@ export class TachibanaClient {
     async kabuNewOrder(req: CLMKabuNewOrder): Promise<CLMKabuNewOrder> {
         const url = this.requestUrl;
         if (!url) throw new Error("URL for category Request is not set. Please login first or set it manually.");
-
-        // Helper to format date: yyyy.mm.dd-hh:mn:ss.ttt
-        const now = new Date();
-        const yyyy = now.getFullYear();
-        const mm = String(now.getMonth() + 1).padStart(2, '0');
-        const dd = String(now.getDate()).padStart(2, '0');
-        const hh = String(now.getHours()).padStart(2, '0');
-        const mn = String(now.getMinutes()).padStart(2, '0');
-        const ss = String(now.getSeconds()).padStart(2, '0');
-        const ttt = String(now.getMilliseconds()).padStart(3, '0');
-        const p_sd_date = `${yyyy}.${mm}.${dd}-${hh}:${mn}:${ss}.${ttt}`;
-
-        // Construct full request object
-        const fullReq = {
-            // @ts-ignore
-            ...req,
-            p_no: this.getNextPNo(),
-            p_sd_date: p_sd_date
-        };
-
-        const jsonStr = JSON.stringify(fullReq);
-
-        const response = await this.client.get(url, {
-            params: jsonStr,
-            paramsSerializer: (params) => {
-                return params as unknown as string;
-            },
-            responseType: 'arraybuffer'
-        });
-
-        // Decode Shift_JIS
-        const decoded = iconv.decode(Buffer.from(response.data), 'Shift_JIS');
-        const parsed = JSON.parse(decoded);
-        return this.mapResponse(parsed);
+        return this.sendRequest<CLMKabuNewOrder>(url, req);
     }
 
     /**
@@ -229,40 +199,7 @@ export class TachibanaClient {
     async kabuCorrectOrder(req: CLMKabuCorrectOrder): Promise<CLMKabuCorrectOrder> {
         const url = this.requestUrl;
         if (!url) throw new Error("URL for category Request is not set. Please login first or set it manually.");
-
-        // Helper to format date: yyyy.mm.dd-hh:mn:ss.ttt
-        const now = new Date();
-        const yyyy = now.getFullYear();
-        const mm = String(now.getMonth() + 1).padStart(2, '0');
-        const dd = String(now.getDate()).padStart(2, '0');
-        const hh = String(now.getHours()).padStart(2, '0');
-        const mn = String(now.getMinutes()).padStart(2, '0');
-        const ss = String(now.getSeconds()).padStart(2, '0');
-        const ttt = String(now.getMilliseconds()).padStart(3, '0');
-        const p_sd_date = `${yyyy}.${mm}.${dd}-${hh}:${mn}:${ss}.${ttt}`;
-
-        // Construct full request object
-        const fullReq = {
-            // @ts-ignore
-            ...req,
-            p_no: this.getNextPNo(),
-            p_sd_date: p_sd_date
-        };
-
-        const jsonStr = JSON.stringify(fullReq);
-
-        const response = await this.client.get(url, {
-            params: jsonStr,
-            paramsSerializer: (params) => {
-                return params as unknown as string;
-            },
-            responseType: 'arraybuffer'
-        });
-
-        // Decode Shift_JIS
-        const decoded = iconv.decode(Buffer.from(response.data), 'Shift_JIS');
-        const parsed = JSON.parse(decoded);
-        return this.mapResponse(parsed);
+        return this.sendRequest<CLMKabuCorrectOrder>(url, req);
     }
 
     /**
@@ -272,40 +209,7 @@ export class TachibanaClient {
     async kabuCancelOrder(req: CLMKabuCancelOrder): Promise<CLMKabuCancelOrder> {
         const url = this.requestUrl;
         if (!url) throw new Error("URL for category Request is not set. Please login first or set it manually.");
-
-        // Helper to format date: yyyy.mm.dd-hh:mn:ss.ttt
-        const now = new Date();
-        const yyyy = now.getFullYear();
-        const mm = String(now.getMonth() + 1).padStart(2, '0');
-        const dd = String(now.getDate()).padStart(2, '0');
-        const hh = String(now.getHours()).padStart(2, '0');
-        const mn = String(now.getMinutes()).padStart(2, '0');
-        const ss = String(now.getSeconds()).padStart(2, '0');
-        const ttt = String(now.getMilliseconds()).padStart(3, '0');
-        const p_sd_date = `${yyyy}.${mm}.${dd}-${hh}:${mn}:${ss}.${ttt}`;
-
-        // Construct full request object
-        const fullReq = {
-            // @ts-ignore
-            ...req,
-            p_no: this.getNextPNo(),
-            p_sd_date: p_sd_date
-        };
-
-        const jsonStr = JSON.stringify(fullReq);
-
-        const response = await this.client.get(url, {
-            params: jsonStr,
-            paramsSerializer: (params) => {
-                return params as unknown as string;
-            },
-            responseType: 'arraybuffer'
-        });
-
-        // Decode Shift_JIS
-        const decoded = iconv.decode(Buffer.from(response.data), 'Shift_JIS');
-        const parsed = JSON.parse(decoded);
-        return this.mapResponse(parsed);
+        return this.sendRequest<CLMKabuCancelOrder>(url, req);
     }
 
     /**
@@ -315,40 +219,7 @@ export class TachibanaClient {
     async kabuCancelOrderAll(req: CLMKabuCancelOrderAll): Promise<CLMKabuCancelOrderAll> {
         const url = this.requestUrl;
         if (!url) throw new Error("URL for category Request is not set. Please login first or set it manually.");
-
-        // Helper to format date: yyyy.mm.dd-hh:mn:ss.ttt
-        const now = new Date();
-        const yyyy = now.getFullYear();
-        const mm = String(now.getMonth() + 1).padStart(2, '0');
-        const dd = String(now.getDate()).padStart(2, '0');
-        const hh = String(now.getHours()).padStart(2, '0');
-        const mn = String(now.getMinutes()).padStart(2, '0');
-        const ss = String(now.getSeconds()).padStart(2, '0');
-        const ttt = String(now.getMilliseconds()).padStart(3, '0');
-        const p_sd_date = `${yyyy}.${mm}.${dd}-${hh}:${mn}:${ss}.${ttt}`;
-
-        // Construct full request object
-        const fullReq = {
-            // @ts-ignore
-            ...req,
-            p_no: this.getNextPNo(),
-            p_sd_date: p_sd_date
-        };
-
-        const jsonStr = JSON.stringify(fullReq);
-
-        const response = await this.client.get(url, {
-            params: jsonStr,
-            paramsSerializer: (params) => {
-                return params as unknown as string;
-            },
-            responseType: 'arraybuffer'
-        });
-
-        // Decode Shift_JIS
-        const decoded = iconv.decode(Buffer.from(response.data), 'Shift_JIS');
-        const parsed = JSON.parse(decoded);
-        return this.mapResponse(parsed);
+        return this.sendRequest<CLMKabuCancelOrderAll>(url, req);
     }
 
     /**
@@ -358,40 +229,7 @@ export class TachibanaClient {
     async genbutuKabuList(req: CLMGenbutuKabuList): Promise<CLMGenbutuKabuList> {
         const url = this.requestUrl;
         if (!url) throw new Error("URL for category Request is not set. Please login first or set it manually.");
-
-        // Helper to format date: yyyy.mm.dd-hh:mn:ss.ttt
-        const now = new Date();
-        const yyyy = now.getFullYear();
-        const mm = String(now.getMonth() + 1).padStart(2, '0');
-        const dd = String(now.getDate()).padStart(2, '0');
-        const hh = String(now.getHours()).padStart(2, '0');
-        const mn = String(now.getMinutes()).padStart(2, '0');
-        const ss = String(now.getSeconds()).padStart(2, '0');
-        const ttt = String(now.getMilliseconds()).padStart(3, '0');
-        const p_sd_date = `${yyyy}.${mm}.${dd}-${hh}:${mn}:${ss}.${ttt}`;
-
-        // Construct full request object
-        const fullReq = {
-            // @ts-ignore
-            ...req,
-            p_no: this.getNextPNo(),
-            p_sd_date: p_sd_date
-        };
-
-        const jsonStr = JSON.stringify(fullReq);
-
-        const response = await this.client.get(url, {
-            params: jsonStr,
-            paramsSerializer: (params) => {
-                return params as unknown as string;
-            },
-            responseType: 'arraybuffer'
-        });
-
-        // Decode Shift_JIS
-        const decoded = iconv.decode(Buffer.from(response.data), 'Shift_JIS');
-        const parsed = JSON.parse(decoded);
-        return this.mapResponse(parsed);
+        return this.sendRequest<CLMGenbutuKabuList>(url, req);
     }
 
     /**
@@ -401,40 +239,7 @@ export class TachibanaClient {
     async shinyouTategyokuList(req: CLMShinyouTategyokuList): Promise<CLMShinyouTategyokuList> {
         const url = this.requestUrl;
         if (!url) throw new Error("URL for category Request is not set. Please login first or set it manually.");
-
-        // Helper to format date: yyyy.mm.dd-hh:mn:ss.ttt
-        const now = new Date();
-        const yyyy = now.getFullYear();
-        const mm = String(now.getMonth() + 1).padStart(2, '0');
-        const dd = String(now.getDate()).padStart(2, '0');
-        const hh = String(now.getHours()).padStart(2, '0');
-        const mn = String(now.getMinutes()).padStart(2, '0');
-        const ss = String(now.getSeconds()).padStart(2, '0');
-        const ttt = String(now.getMilliseconds()).padStart(3, '0');
-        const p_sd_date = `${yyyy}.${mm}.${dd}-${hh}:${mn}:${ss}.${ttt}`;
-
-        // Construct full request object
-        const fullReq = {
-            // @ts-ignore
-            ...req,
-            p_no: this.getNextPNo(),
-            p_sd_date: p_sd_date
-        };
-
-        const jsonStr = JSON.stringify(fullReq);
-
-        const response = await this.client.get(url, {
-            params: jsonStr,
-            paramsSerializer: (params) => {
-                return params as unknown as string;
-            },
-            responseType: 'arraybuffer'
-        });
-
-        // Decode Shift_JIS
-        const decoded = iconv.decode(Buffer.from(response.data), 'Shift_JIS');
-        const parsed = JSON.parse(decoded);
-        return this.mapResponse(parsed);
+        return this.sendRequest<CLMShinyouTategyokuList>(url, req);
     }
 
     /**
@@ -444,40 +249,7 @@ export class TachibanaClient {
     async zanKaiKanougaku(req: CLMZanKaiKanougaku): Promise<CLMZanKaiKanougaku> {
         const url = this.requestUrl;
         if (!url) throw new Error("URL for category Request is not set. Please login first or set it manually.");
-
-        // Helper to format date: yyyy.mm.dd-hh:mn:ss.ttt
-        const now = new Date();
-        const yyyy = now.getFullYear();
-        const mm = String(now.getMonth() + 1).padStart(2, '0');
-        const dd = String(now.getDate()).padStart(2, '0');
-        const hh = String(now.getHours()).padStart(2, '0');
-        const mn = String(now.getMinutes()).padStart(2, '0');
-        const ss = String(now.getSeconds()).padStart(2, '0');
-        const ttt = String(now.getMilliseconds()).padStart(3, '0');
-        const p_sd_date = `${yyyy}.${mm}.${dd}-${hh}:${mn}:${ss}.${ttt}`;
-
-        // Construct full request object
-        const fullReq = {
-            // @ts-ignore
-            ...req,
-            p_no: this.getNextPNo(),
-            p_sd_date: p_sd_date
-        };
-
-        const jsonStr = JSON.stringify(fullReq);
-
-        const response = await this.client.get(url, {
-            params: jsonStr,
-            paramsSerializer: (params) => {
-                return params as unknown as string;
-            },
-            responseType: 'arraybuffer'
-        });
-
-        // Decode Shift_JIS
-        const decoded = iconv.decode(Buffer.from(response.data), 'Shift_JIS');
-        const parsed = JSON.parse(decoded);
-        return this.mapResponse(parsed);
+        return this.sendRequest<CLMZanKaiKanougaku>(url, req);
     }
 
     /**
@@ -487,40 +259,7 @@ export class TachibanaClient {
     async zanShinkiKanoIjiritu(req: CLMZanShinkiKanoIjiritu): Promise<CLMZanShinkiKanoIjiritu> {
         const url = this.requestUrl;
         if (!url) throw new Error("URL for category Request is not set. Please login first or set it manually.");
-
-        // Helper to format date: yyyy.mm.dd-hh:mn:ss.ttt
-        const now = new Date();
-        const yyyy = now.getFullYear();
-        const mm = String(now.getMonth() + 1).padStart(2, '0');
-        const dd = String(now.getDate()).padStart(2, '0');
-        const hh = String(now.getHours()).padStart(2, '0');
-        const mn = String(now.getMinutes()).padStart(2, '0');
-        const ss = String(now.getSeconds()).padStart(2, '0');
-        const ttt = String(now.getMilliseconds()).padStart(3, '0');
-        const p_sd_date = `${yyyy}.${mm}.${dd}-${hh}:${mn}:${ss}.${ttt}`;
-
-        // Construct full request object
-        const fullReq = {
-            // @ts-ignore
-            ...req,
-            p_no: this.getNextPNo(),
-            p_sd_date: p_sd_date
-        };
-
-        const jsonStr = JSON.stringify(fullReq);
-
-        const response = await this.client.get(url, {
-            params: jsonStr,
-            paramsSerializer: (params) => {
-                return params as unknown as string;
-            },
-            responseType: 'arraybuffer'
-        });
-
-        // Decode Shift_JIS
-        const decoded = iconv.decode(Buffer.from(response.data), 'Shift_JIS');
-        const parsed = JSON.parse(decoded);
-        return this.mapResponse(parsed);
+        return this.sendRequest<CLMZanShinkiKanoIjiritu>(url, req);
     }
 
     /**
@@ -530,40 +269,7 @@ export class TachibanaClient {
     async zanUriKanousuu(req: CLMZanUriKanousuu): Promise<CLMZanUriKanousuu> {
         const url = this.requestUrl;
         if (!url) throw new Error("URL for category Request is not set. Please login first or set it manually.");
-
-        // Helper to format date: yyyy.mm.dd-hh:mn:ss.ttt
-        const now = new Date();
-        const yyyy = now.getFullYear();
-        const mm = String(now.getMonth() + 1).padStart(2, '0');
-        const dd = String(now.getDate()).padStart(2, '0');
-        const hh = String(now.getHours()).padStart(2, '0');
-        const mn = String(now.getMinutes()).padStart(2, '0');
-        const ss = String(now.getSeconds()).padStart(2, '0');
-        const ttt = String(now.getMilliseconds()).padStart(3, '0');
-        const p_sd_date = `${yyyy}.${mm}.${dd}-${hh}:${mn}:${ss}.${ttt}`;
-
-        // Construct full request object
-        const fullReq = {
-            // @ts-ignore
-            ...req,
-            p_no: this.getNextPNo(),
-            p_sd_date: p_sd_date
-        };
-
-        const jsonStr = JSON.stringify(fullReq);
-
-        const response = await this.client.get(url, {
-            params: jsonStr,
-            paramsSerializer: (params) => {
-                return params as unknown as string;
-            },
-            responseType: 'arraybuffer'
-        });
-
-        // Decode Shift_JIS
-        const decoded = iconv.decode(Buffer.from(response.data), 'Shift_JIS');
-        const parsed = JSON.parse(decoded);
-        return this.mapResponse(parsed);
+        return this.sendRequest<CLMZanUriKanousuu>(url, req);
     }
 
     /**
@@ -573,40 +279,7 @@ export class TachibanaClient {
     async orderList(req: CLMOrderList): Promise<CLMOrderList> {
         const url = this.requestUrl;
         if (!url) throw new Error("URL for category Request is not set. Please login first or set it manually.");
-
-        // Helper to format date: yyyy.mm.dd-hh:mn:ss.ttt
-        const now = new Date();
-        const yyyy = now.getFullYear();
-        const mm = String(now.getMonth() + 1).padStart(2, '0');
-        const dd = String(now.getDate()).padStart(2, '0');
-        const hh = String(now.getHours()).padStart(2, '0');
-        const mn = String(now.getMinutes()).padStart(2, '0');
-        const ss = String(now.getSeconds()).padStart(2, '0');
-        const ttt = String(now.getMilliseconds()).padStart(3, '0');
-        const p_sd_date = `${yyyy}.${mm}.${dd}-${hh}:${mn}:${ss}.${ttt}`;
-
-        // Construct full request object
-        const fullReq = {
-            // @ts-ignore
-            ...req,
-            p_no: this.getNextPNo(),
-            p_sd_date: p_sd_date
-        };
-
-        const jsonStr = JSON.stringify(fullReq);
-
-        const response = await this.client.get(url, {
-            params: jsonStr,
-            paramsSerializer: (params) => {
-                return params as unknown as string;
-            },
-            responseType: 'arraybuffer'
-        });
-
-        // Decode Shift_JIS
-        const decoded = iconv.decode(Buffer.from(response.data), 'Shift_JIS');
-        const parsed = JSON.parse(decoded);
-        return this.mapResponse(parsed);
+        return this.sendRequest<CLMOrderList>(url, req);
     }
 
     /**
@@ -616,40 +289,7 @@ export class TachibanaClient {
     async orderListDetail(req: CLMOrderListDetail): Promise<CLMOrderListDetail> {
         const url = this.requestUrl;
         if (!url) throw new Error("URL for category Request is not set. Please login first or set it manually.");
-
-        // Helper to format date: yyyy.mm.dd-hh:mn:ss.ttt
-        const now = new Date();
-        const yyyy = now.getFullYear();
-        const mm = String(now.getMonth() + 1).padStart(2, '0');
-        const dd = String(now.getDate()).padStart(2, '0');
-        const hh = String(now.getHours()).padStart(2, '0');
-        const mn = String(now.getMinutes()).padStart(2, '0');
-        const ss = String(now.getSeconds()).padStart(2, '0');
-        const ttt = String(now.getMilliseconds()).padStart(3, '0');
-        const p_sd_date = `${yyyy}.${mm}.${dd}-${hh}:${mn}:${ss}.${ttt}`;
-
-        // Construct full request object
-        const fullReq = {
-            // @ts-ignore
-            ...req,
-            p_no: this.getNextPNo(),
-            p_sd_date: p_sd_date
-        };
-
-        const jsonStr = JSON.stringify(fullReq);
-
-        const response = await this.client.get(url, {
-            params: jsonStr,
-            paramsSerializer: (params) => {
-                return params as unknown as string;
-            },
-            responseType: 'arraybuffer'
-        });
-
-        // Decode Shift_JIS
-        const decoded = iconv.decode(Buffer.from(response.data), 'Shift_JIS');
-        const parsed = JSON.parse(decoded);
-        return this.mapResponse(parsed);
+        return this.sendRequest<CLMOrderListDetail>(url, req);
     }
 
     /**
@@ -659,40 +299,7 @@ export class TachibanaClient {
     async zanKaiSummary(req: CLMZanKaiSummary): Promise<CLMZanKaiSummary> {
         const url = this.requestUrl;
         if (!url) throw new Error("URL for category Request is not set. Please login first or set it manually.");
-
-        // Helper to format date: yyyy.mm.dd-hh:mn:ss.ttt
-        const now = new Date();
-        const yyyy = now.getFullYear();
-        const mm = String(now.getMonth() + 1).padStart(2, '0');
-        const dd = String(now.getDate()).padStart(2, '0');
-        const hh = String(now.getHours()).padStart(2, '0');
-        const mn = String(now.getMinutes()).padStart(2, '0');
-        const ss = String(now.getSeconds()).padStart(2, '0');
-        const ttt = String(now.getMilliseconds()).padStart(3, '0');
-        const p_sd_date = `${yyyy}.${mm}.${dd}-${hh}:${mn}:${ss}.${ttt}`;
-
-        // Construct full request object
-        const fullReq = {
-            // @ts-ignore
-            ...req,
-            p_no: this.getNextPNo(),
-            p_sd_date: p_sd_date
-        };
-
-        const jsonStr = JSON.stringify(fullReq);
-
-        const response = await this.client.get(url, {
-            params: jsonStr,
-            paramsSerializer: (params) => {
-                return params as unknown as string;
-            },
-            responseType: 'arraybuffer'
-        });
-
-        // Decode Shift_JIS
-        const decoded = iconv.decode(Buffer.from(response.data), 'Shift_JIS');
-        const parsed = JSON.parse(decoded);
-        return this.mapResponse(parsed);
+        return this.sendRequest<CLMZanKaiSummary>(url, req);
     }
 
     /**
@@ -702,40 +309,7 @@ export class TachibanaClient {
     async zanKaiKanougakuSuii(req: CLMZanKaiKanougakuSuii): Promise<CLMZanKaiKanougakuSuii> {
         const url = this.requestUrl;
         if (!url) throw new Error("URL for category Request is not set. Please login first or set it manually.");
-
-        // Helper to format date: yyyy.mm.dd-hh:mn:ss.ttt
-        const now = new Date();
-        const yyyy = now.getFullYear();
-        const mm = String(now.getMonth() + 1).padStart(2, '0');
-        const dd = String(now.getDate()).padStart(2, '0');
-        const hh = String(now.getHours()).padStart(2, '0');
-        const mn = String(now.getMinutes()).padStart(2, '0');
-        const ss = String(now.getSeconds()).padStart(2, '0');
-        const ttt = String(now.getMilliseconds()).padStart(3, '0');
-        const p_sd_date = `${yyyy}.${mm}.${dd}-${hh}:${mn}:${ss}.${ttt}`;
-
-        // Construct full request object
-        const fullReq = {
-            // @ts-ignore
-            ...req,
-            p_no: this.getNextPNo(),
-            p_sd_date: p_sd_date
-        };
-
-        const jsonStr = JSON.stringify(fullReq);
-
-        const response = await this.client.get(url, {
-            params: jsonStr,
-            paramsSerializer: (params) => {
-                return params as unknown as string;
-            },
-            responseType: 'arraybuffer'
-        });
-
-        // Decode Shift_JIS
-        const decoded = iconv.decode(Buffer.from(response.data), 'Shift_JIS');
-        const parsed = JSON.parse(decoded);
-        return this.mapResponse(parsed);
+        return this.sendRequest<CLMZanKaiKanougakuSuii>(url, req);
     }
 
     /**
@@ -745,40 +319,7 @@ export class TachibanaClient {
     async zanKaiGenbutuKaitukeSyousai(req: CLMZanKaiGenbutuKaitukeSyousai): Promise<CLMZanKaiGenbutuKaitukeSyousai> {
         const url = this.requestUrl;
         if (!url) throw new Error("URL for category Request is not set. Please login first or set it manually.");
-
-        // Helper to format date: yyyy.mm.dd-hh:mn:ss.ttt
-        const now = new Date();
-        const yyyy = now.getFullYear();
-        const mm = String(now.getMonth() + 1).padStart(2, '0');
-        const dd = String(now.getDate()).padStart(2, '0');
-        const hh = String(now.getHours()).padStart(2, '0');
-        const mn = String(now.getMinutes()).padStart(2, '0');
-        const ss = String(now.getSeconds()).padStart(2, '0');
-        const ttt = String(now.getMilliseconds()).padStart(3, '0');
-        const p_sd_date = `${yyyy}.${mm}.${dd}-${hh}:${mn}:${ss}.${ttt}`;
-
-        // Construct full request object
-        const fullReq = {
-            // @ts-ignore
-            ...req,
-            p_no: this.getNextPNo(),
-            p_sd_date: p_sd_date
-        };
-
-        const jsonStr = JSON.stringify(fullReq);
-
-        const response = await this.client.get(url, {
-            params: jsonStr,
-            paramsSerializer: (params) => {
-                return params as unknown as string;
-            },
-            responseType: 'arraybuffer'
-        });
-
-        // Decode Shift_JIS
-        const decoded = iconv.decode(Buffer.from(response.data), 'Shift_JIS');
-        const parsed = JSON.parse(decoded);
-        return this.mapResponse(parsed);
+        return this.sendRequest<CLMZanKaiGenbutuKaitukeSyousai>(url, req);
     }
 
     /**
@@ -831,40 +372,7 @@ export class TachibanaClient {
     async zanRealHosyoukinRitu(req: CLMZanRealHosyoukinRitu): Promise<CLMZanRealHosyoukinRitu> {
         const url = this.requestUrl;
         if (!url) throw new Error("URL for category Request is not set. Please login first or set it manually.");
-
-        // Helper to format date: yyyy.mm.dd-hh:mn:ss.ttt
-        const now = new Date();
-        const yyyy = now.getFullYear();
-        const mm = String(now.getMonth() + 1).padStart(2, '0');
-        const dd = String(now.getDate()).padStart(2, '0');
-        const hh = String(now.getHours()).padStart(2, '0');
-        const mn = String(now.getMinutes()).padStart(2, '0');
-        const ss = String(now.getSeconds()).padStart(2, '0');
-        const ttt = String(now.getMilliseconds()).padStart(3, '0');
-        const p_sd_date = `${yyyy}.${mm}.${dd}-${hh}:${mn}:${ss}.${ttt}`;
-
-        // Construct full request object
-        const fullReq = {
-            // @ts-ignore
-            ...req,
-            p_no: this.getNextPNo(),
-            p_sd_date: p_sd_date
-        };
-
-        const jsonStr = JSON.stringify(fullReq);
-
-        const response = await this.client.get(url, {
-            params: jsonStr,
-            paramsSerializer: (params) => {
-                return params as unknown as string;
-            },
-            responseType: 'arraybuffer'
-        });
-
-        // Decode Shift_JIS
-        const decoded = iconv.decode(Buffer.from(response.data), 'Shift_JIS');
-        const parsed = JSON.parse(decoded);
-        return this.mapResponse(parsed);
+        return this.sendRequest<CLMZanRealHosyoukinRitu>(url, req);
     }
 
     /**
@@ -874,40 +382,7 @@ export class TachibanaClient {
     async mfdsGetMasterData(req: CLMMfdsGetMasterData): Promise<CLMMfdsGetMasterData> {
         const url = this.masterUrl;
         if (!url) throw new Error("URL for category Master is not set. Please login first or set it manually.");
-
-        // Helper to format date: yyyy.mm.dd-hh:mn:ss.ttt
-        const now = new Date();
-        const yyyy = now.getFullYear();
-        const mm = String(now.getMonth() + 1).padStart(2, '0');
-        const dd = String(now.getDate()).padStart(2, '0');
-        const hh = String(now.getHours()).padStart(2, '0');
-        const mn = String(now.getMinutes()).padStart(2, '0');
-        const ss = String(now.getSeconds()).padStart(2, '0');
-        const ttt = String(now.getMilliseconds()).padStart(3, '0');
-        const p_sd_date = `${yyyy}.${mm}.${dd}-${hh}:${mn}:${ss}.${ttt}`;
-
-        // Construct full request object
-        const fullReq = {
-            // @ts-ignore
-            ...req,
-            p_no: this.getNextPNo(),
-            p_sd_date: p_sd_date
-        };
-
-        const jsonStr = JSON.stringify(fullReq);
-
-        const response = await this.client.get(url, {
-            params: jsonStr,
-            paramsSerializer: (params) => {
-                return params as unknown as string;
-            },
-            responseType: 'arraybuffer'
-        });
-
-        // Decode Shift_JIS
-        const decoded = iconv.decode(Buffer.from(response.data), 'Shift_JIS');
-        const parsed = JSON.parse(decoded);
-        return this.mapResponse(parsed);
+        return this.sendRequest<CLMMfdsGetMasterData>(url, req);
     }
 
     /**
@@ -917,40 +392,7 @@ export class TachibanaClient {
     async mfdsGetNewsHead(req: CLMMfdsGetNewsHead): Promise<CLMMfdsGetNewsHead> {
         const url = this.masterUrl;
         if (!url) throw new Error("URL for category Master is not set. Please login first or set it manually.");
-
-        // Helper to format date: yyyy.mm.dd-hh:mn:ss.ttt
-        const now = new Date();
-        const yyyy = now.getFullYear();
-        const mm = String(now.getMonth() + 1).padStart(2, '0');
-        const dd = String(now.getDate()).padStart(2, '0');
-        const hh = String(now.getHours()).padStart(2, '0');
-        const mn = String(now.getMinutes()).padStart(2, '0');
-        const ss = String(now.getSeconds()).padStart(2, '0');
-        const ttt = String(now.getMilliseconds()).padStart(3, '0');
-        const p_sd_date = `${yyyy}.${mm}.${dd}-${hh}:${mn}:${ss}.${ttt}`;
-
-        // Construct full request object
-        const fullReq = {
-            // @ts-ignore
-            ...req,
-            p_no: this.getNextPNo(),
-            p_sd_date: p_sd_date
-        };
-
-        const jsonStr = JSON.stringify(fullReq);
-
-        const response = await this.client.get(url, {
-            params: jsonStr,
-            paramsSerializer: (params) => {
-                return params as unknown as string;
-            },
-            responseType: 'arraybuffer'
-        });
-
-        // Decode Shift_JIS
-        const decoded = iconv.decode(Buffer.from(response.data), 'Shift_JIS');
-        const parsed = JSON.parse(decoded);
-        return this.mapResponse(parsed);
+        return this.sendRequest<CLMMfdsGetNewsHead>(url, req);
     }
 
     /**
@@ -960,40 +402,7 @@ export class TachibanaClient {
     async mfdsGetNewsBody(req: CLMMfdsGetNewsBody): Promise<CLMMfdsGetNewsBody> {
         const url = this.masterUrl;
         if (!url) throw new Error("URL for category Master is not set. Please login first or set it manually.");
-
-        // Helper to format date: yyyy.mm.dd-hh:mn:ss.ttt
-        const now = new Date();
-        const yyyy = now.getFullYear();
-        const mm = String(now.getMonth() + 1).padStart(2, '0');
-        const dd = String(now.getDate()).padStart(2, '0');
-        const hh = String(now.getHours()).padStart(2, '0');
-        const mn = String(now.getMinutes()).padStart(2, '0');
-        const ss = String(now.getSeconds()).padStart(2, '0');
-        const ttt = String(now.getMilliseconds()).padStart(3, '0');
-        const p_sd_date = `${yyyy}.${mm}.${dd}-${hh}:${mn}:${ss}.${ttt}`;
-
-        // Construct full request object
-        const fullReq = {
-            // @ts-ignore
-            ...req,
-            p_no: this.getNextPNo(),
-            p_sd_date: p_sd_date
-        };
-
-        const jsonStr = JSON.stringify(fullReq);
-
-        const response = await this.client.get(url, {
-            params: jsonStr,
-            paramsSerializer: (params) => {
-                return params as unknown as string;
-            },
-            responseType: 'arraybuffer'
-        });
-
-        // Decode Shift_JIS
-        const decoded = iconv.decode(Buffer.from(response.data), 'Shift_JIS');
-        const parsed = JSON.parse(decoded);
-        return this.mapResponse(parsed);
+        return this.sendRequest<CLMMfdsGetNewsBody>(url, req);
     }
 
     /**
@@ -1003,40 +412,7 @@ export class TachibanaClient {
     async mfdsGetIssueDetail(req: CLMMfdsGetIssueDetail): Promise<CLMMfdsGetIssueDetail> {
         const url = this.masterUrl;
         if (!url) throw new Error("URL for category Master is not set. Please login first or set it manually.");
-
-        // Helper to format date: yyyy.mm.dd-hh:mn:ss.ttt
-        const now = new Date();
-        const yyyy = now.getFullYear();
-        const mm = String(now.getMonth() + 1).padStart(2, '0');
-        const dd = String(now.getDate()).padStart(2, '0');
-        const hh = String(now.getHours()).padStart(2, '0');
-        const mn = String(now.getMinutes()).padStart(2, '0');
-        const ss = String(now.getSeconds()).padStart(2, '0');
-        const ttt = String(now.getMilliseconds()).padStart(3, '0');
-        const p_sd_date = `${yyyy}.${mm}.${dd}-${hh}:${mn}:${ss}.${ttt}`;
-
-        // Construct full request object
-        const fullReq = {
-            // @ts-ignore
-            ...req,
-            p_no: this.getNextPNo(),
-            p_sd_date: p_sd_date
-        };
-
-        const jsonStr = JSON.stringify(fullReq);
-
-        const response = await this.client.get(url, {
-            params: jsonStr,
-            paramsSerializer: (params) => {
-                return params as unknown as string;
-            },
-            responseType: 'arraybuffer'
-        });
-
-        // Decode Shift_JIS
-        const decoded = iconv.decode(Buffer.from(response.data), 'Shift_JIS');
-        const parsed = JSON.parse(decoded);
-        return this.mapResponse(parsed);
+        return this.sendRequest<CLMMfdsGetIssueDetail>(url, req);
     }
 
     /**
@@ -1046,40 +422,7 @@ export class TachibanaClient {
     async mfdsGetSyoukinZan(req: CLMMfdsGetSyoukinZan): Promise<CLMMfdsGetSyoukinZan> {
         const url = this.masterUrl;
         if (!url) throw new Error("URL for category Master is not set. Please login first or set it manually.");
-
-        // Helper to format date: yyyy.mm.dd-hh:mn:ss.ttt
-        const now = new Date();
-        const yyyy = now.getFullYear();
-        const mm = String(now.getMonth() + 1).padStart(2, '0');
-        const dd = String(now.getDate()).padStart(2, '0');
-        const hh = String(now.getHours()).padStart(2, '0');
-        const mn = String(now.getMinutes()).padStart(2, '0');
-        const ss = String(now.getSeconds()).padStart(2, '0');
-        const ttt = String(now.getMilliseconds()).padStart(3, '0');
-        const p_sd_date = `${yyyy}.${mm}.${dd}-${hh}:${mn}:${ss}.${ttt}`;
-
-        // Construct full request object
-        const fullReq = {
-            // @ts-ignore
-            ...req,
-            p_no: this.getNextPNo(),
-            p_sd_date: p_sd_date
-        };
-
-        const jsonStr = JSON.stringify(fullReq);
-
-        const response = await this.client.get(url, {
-            params: jsonStr,
-            paramsSerializer: (params) => {
-                return params as unknown as string;
-            },
-            responseType: 'arraybuffer'
-        });
-
-        // Decode Shift_JIS
-        const decoded = iconv.decode(Buffer.from(response.data), 'Shift_JIS');
-        const parsed = JSON.parse(decoded);
-        return this.mapResponse(parsed);
+        return this.sendRequest<CLMMfdsGetSyoukinZan>(url, req);
     }
 
     /**
@@ -1089,40 +432,7 @@ export class TachibanaClient {
     async mfdsGetShinyouZan(req: CLMMfdsGetShinyouZan): Promise<CLMMfdsGetShinyouZan> {
         const url = this.masterUrl;
         if (!url) throw new Error("URL for category Master is not set. Please login first or set it manually.");
-
-        // Helper to format date: yyyy.mm.dd-hh:mn:ss.ttt
-        const now = new Date();
-        const yyyy = now.getFullYear();
-        const mm = String(now.getMonth() + 1).padStart(2, '0');
-        const dd = String(now.getDate()).padStart(2, '0');
-        const hh = String(now.getHours()).padStart(2, '0');
-        const mn = String(now.getMinutes()).padStart(2, '0');
-        const ss = String(now.getSeconds()).padStart(2, '0');
-        const ttt = String(now.getMilliseconds()).padStart(3, '0');
-        const p_sd_date = `${yyyy}.${mm}.${dd}-${hh}:${mn}:${ss}.${ttt}`;
-
-        // Construct full request object
-        const fullReq = {
-            // @ts-ignore
-            ...req,
-            p_no: this.getNextPNo(),
-            p_sd_date: p_sd_date
-        };
-
-        const jsonStr = JSON.stringify(fullReq);
-
-        const response = await this.client.get(url, {
-            params: jsonStr,
-            paramsSerializer: (params) => {
-                return params as unknown as string;
-            },
-            responseType: 'arraybuffer'
-        });
-
-        // Decode Shift_JIS
-        const decoded = iconv.decode(Buffer.from(response.data), 'Shift_JIS');
-        const parsed = JSON.parse(decoded);
-        return this.mapResponse(parsed);
+        return this.sendRequest<CLMMfdsGetShinyouZan>(url, req);
     }
 
     /**
@@ -1132,40 +442,7 @@ export class TachibanaClient {
     async mfdsGetHibuInfo(req: CLMMfdsGetHibuInfo): Promise<CLMMfdsGetHibuInfo> {
         const url = this.masterUrl;
         if (!url) throw new Error("URL for category Master is not set. Please login first or set it manually.");
-
-        // Helper to format date: yyyy.mm.dd-hh:mn:ss.ttt
-        const now = new Date();
-        const yyyy = now.getFullYear();
-        const mm = String(now.getMonth() + 1).padStart(2, '0');
-        const dd = String(now.getDate()).padStart(2, '0');
-        const hh = String(now.getHours()).padStart(2, '0');
-        const mn = String(now.getMinutes()).padStart(2, '0');
-        const ss = String(now.getSeconds()).padStart(2, '0');
-        const ttt = String(now.getMilliseconds()).padStart(3, '0');
-        const p_sd_date = `${yyyy}.${mm}.${dd}-${hh}:${mn}:${ss}.${ttt}`;
-
-        // Construct full request object
-        const fullReq = {
-            // @ts-ignore
-            ...req,
-            p_no: this.getNextPNo(),
-            p_sd_date: p_sd_date
-        };
-
-        const jsonStr = JSON.stringify(fullReq);
-
-        const response = await this.client.get(url, {
-            params: jsonStr,
-            paramsSerializer: (params) => {
-                return params as unknown as string;
-            },
-            responseType: 'arraybuffer'
-        });
-
-        // Decode Shift_JIS
-        const decoded = iconv.decode(Buffer.from(response.data), 'Shift_JIS');
-        const parsed = JSON.parse(decoded);
-        return this.mapResponse(parsed);
+        return this.sendRequest<CLMMfdsGetHibuInfo>(url, req);
     }
 
     /**
@@ -1175,40 +452,7 @@ export class TachibanaClient {
     async mfdsGetMarketPrice(req: CLMMfdsGetMarketPrice): Promise<CLMMfdsGetMarketPrice> {
         const url = this.priceUrl;
         if (!url) throw new Error("URL for category Price is not set. Please login first or set it manually.");
-
-        // Helper to format date: yyyy.mm.dd-hh:mn:ss.ttt
-        const now = new Date();
-        const yyyy = now.getFullYear();
-        const mm = String(now.getMonth() + 1).padStart(2, '0');
-        const dd = String(now.getDate()).padStart(2, '0');
-        const hh = String(now.getHours()).padStart(2, '0');
-        const mn = String(now.getMinutes()).padStart(2, '0');
-        const ss = String(now.getSeconds()).padStart(2, '0');
-        const ttt = String(now.getMilliseconds()).padStart(3, '0');
-        const p_sd_date = `${yyyy}.${mm}.${dd}-${hh}:${mn}:${ss}.${ttt}`;
-
-        // Construct full request object
-        const fullReq = {
-            // @ts-ignore
-            ...req,
-            p_no: this.getNextPNo(),
-            p_sd_date: p_sd_date
-        };
-
-        const jsonStr = JSON.stringify(fullReq);
-
-        const response = await this.client.get(url, {
-            params: jsonStr,
-            paramsSerializer: (params) => {
-                return params as unknown as string;
-            },
-            responseType: 'arraybuffer'
-        });
-
-        // Decode Shift_JIS
-        const decoded = iconv.decode(Buffer.from(response.data), 'Shift_JIS');
-        const parsed = JSON.parse(decoded);
-        return this.mapResponse(parsed);
+        return this.sendRequest<CLMMfdsGetMarketPrice>(url, req);
     }
 
     /**
@@ -1218,39 +462,6 @@ export class TachibanaClient {
     async mfdsGetMarketPriceHistory(req: CLMMfdsGetMarketPriceHistory): Promise<CLMMfdsGetMarketPriceHistory> {
         const url = this.priceUrl;
         if (!url) throw new Error("URL for category Price is not set. Please login first or set it manually.");
-
-        // Helper to format date: yyyy.mm.dd-hh:mn:ss.ttt
-        const now = new Date();
-        const yyyy = now.getFullYear();
-        const mm = String(now.getMonth() + 1).padStart(2, '0');
-        const dd = String(now.getDate()).padStart(2, '0');
-        const hh = String(now.getHours()).padStart(2, '0');
-        const mn = String(now.getMinutes()).padStart(2, '0');
-        const ss = String(now.getSeconds()).padStart(2, '0');
-        const ttt = String(now.getMilliseconds()).padStart(3, '0');
-        const p_sd_date = `${yyyy}.${mm}.${dd}-${hh}:${mn}:${ss}.${ttt}`;
-
-        // Construct full request object
-        const fullReq = {
-            // @ts-ignore
-            ...req,
-            p_no: this.getNextPNo(),
-            p_sd_date: p_sd_date
-        };
-
-        const jsonStr = JSON.stringify(fullReq);
-
-        const response = await this.client.get(url, {
-            params: jsonStr,
-            paramsSerializer: (params) => {
-                return params as unknown as string;
-            },
-            responseType: 'arraybuffer'
-        });
-
-        // Decode Shift_JIS
-        const decoded = iconv.decode(Buffer.from(response.data), 'Shift_JIS');
-        const parsed = JSON.parse(decoded);
-        return this.mapResponse(parsed);
+        return this.sendRequest<CLMMfdsGetMarketPriceHistory>(url, req);
     }
 }
